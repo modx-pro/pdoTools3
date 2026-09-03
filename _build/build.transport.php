@@ -33,7 +33,7 @@ $sources = [
 unset($root);
 
 /* override with your own defines here (see build.config.sample.php) */
-require_once MODX_CORE_PATH . 'model/modx/modx.class.php';
+require_once MODX_CORE_PATH . 'vendor/autoload.php';
 require_once $sources['build'] . '/includes/functions.php';
 
 $modx = new modX();
