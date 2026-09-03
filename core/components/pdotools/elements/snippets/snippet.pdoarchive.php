@@ -2,6 +2,7 @@
 
 use ModxPro\PdoTools\CoreTools;
 use ModxPro\PdoTools\Fetch;
+use ModxPro\PdoTools\Support\DateFormat;
 use MODX\Revolution\modSnippet;
 use MODX\Revolution\modWebLink;
 
