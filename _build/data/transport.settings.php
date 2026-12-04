@@ -25,6 +25,26 @@ $tmp = [
         'xtype' => 'textarea',
         'value' => '',
     ],
+    'fenom_safe_input' => [
+        'xtype' => 'combo-boolean',
+        'value' => true,
+    ],
+    'sanitize_request' => [
+        'xtype' => 'textfield',
+        'value' => 'get',
+    ],
+    'sanitize_skip_keys' => [
+        'xtype' => 'textfield',
+        'value' => '',
+    ],
+    'allow_subqueries' => [
+        'xtype' => 'combo-boolean',
+        'value' => false,
+    ],
+    'denied_classes' => [
+        'xtype' => 'textfield',
+        'value' => 'MODX\Revolution\modSession,MODX\Revolution\modSystemSetting,MODX\Revolution\modUserSetting',
+    ],
     'fenom_cache' => [
         'xtype' => 'combo-boolean',
         'value' => false,

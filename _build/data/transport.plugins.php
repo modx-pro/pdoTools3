@@ -9,6 +9,7 @@ $tmp = [
         'file' => 'pdotools',
         'description' => '',
         'events' => [
+            'OnHandleRequest' => -100,
             'OnSiteRefresh' => 0,
             'OnWebPagePrerender' => -101,
         ],

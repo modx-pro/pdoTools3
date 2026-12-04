@@ -6,6 +6,8 @@ namespace ModxPro\PdoTools;
 use MODX\Revolution\modResource;
 use MODX\Revolution\modTemplateVar;
 use MODX\Revolution\modTemplateVarResource;
+use MODX\Revolution\modUser;
+use MODX\Revolution\modUserProfile;
 use MODX\Revolution\modWebLink;
 use MODX\Revolution\modX;
 use PDO;
@@ -23,6 +25,8 @@ class Fetch extends CoreTools
     protected $query;
     /** @var array $aliases Array with aliases of classes */
     public $aliases;
+    /** @var bool $rejected Query was rejected by a security check */
+    protected $rejected = false;
 
 
     /**
@@ -96,6 +100,9 @@ class Fetch extends CoreTools
         $this->prepareQuery();
 
         $output = '';
+        if (!$this->isQueryAllowed()) {
+            return $output;
+        }
         if (strtolower($this->config['return']) == 'sql') {
             $this->addTime('Returning raw sql query');
             $output = $this->query->toSQL();
@@ -188,6 +195,139 @@ class Fetch extends CoreTools
         }
 
         return $output;
+    }
+
+
+    /**
+     * Checks a raw SQL fragment (select, groupby) that is put into the query as is.
+     * Blocks what xPDO blocks for sortby (sleep, benchmark, union, ";") and, unless
+     * pdotools_allow_subqueries is enabled, subqueries and file/schema access.
+     *
+     * @param string|array $fragment
+     *
+     * @return bool
+     */
+    protected function isSafeFragment($fragment)
+    {
+        if (is_array($fragment)) {
+            foreach ($fragment as $key => $value) {
+                if (!$this->isSafeFragment((string)$key) || !$this->isSafeFragment($value)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        if (!is_string($fragment) || $fragment === '') {
+            return true;
+        }
+        if (!xPDOQuery::isValidClause($fragment)) {
+            return false;
+        }
+        // Ignore quoted string literals, as xPDOQuery::isValidClause() does
+        $fragment = preg_replace(["/'(?:[^'\\\\]|\\\\.)*'/s", '/"(?:[^"\\\\]|\\\\.)*"/s'], "''", $fragment);
+        if (preg_match('/\bload_file\s*\(|\binto\s+(out|dump)file\b|information_schema|--|#|\/\*/i', $fragment)) {
+            return false;
+        }
+        if (!$this->modx->getOption('pdotools_allow_subqueries', null, false)
+            && preg_match('/\bselect\b/i', $fragment)
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
+
+    /**
+     * Last check on the complete query: no denied tables, and no sensitive user
+     * columns when user tables are involved. Covers subqueries in where/having too.
+     *
+     * @return bool
+     */
+    protected function isQueryAllowed()
+    {
+        if ($this->rejected) {
+            return false;
+        }
+        $sql = $this->query->toSQL();
+
+        $denied = array_filter(array_map('trim', explode(',', $this->modx->getOption('pdotools_denied_classes', null,
+            'MODX\\Revolution\\modSession,MODX\\Revolution\\modSystemSetting,MODX\\Revolution\\modUserSetting'
+        ))));
+        foreach ($denied as $class) {
+            if ($this->sqlHasTable($sql, $class)) {
+                $this->reject('class', $class);
+
+                return false;
+            }
+        }
+
+        if ($this->modx->getOption('pdotools_remove_user_sensitive_data', null, true)
+            && ($this->sqlHasTable($sql, modUser::class) || $this->sqlHasTable($sql, modUserProfile::class))
+            && preg_match('/\b(password|cachepwd|salt|hash_class|sessionid|session_stale|remote_key|remote_data)\b/i', $sql)
+        ) {
+            $this->reject('user field', 'sensitive column of modUser/modUserProfile');
+
+            return false;
+        }
+
+        return true;
+    }
+
+
+    /**
+     * Columns that are never selected by default for user classes.
+     *
+     * @param string $class
+     *
+     * @return array
+     */
+    protected function sensitiveColumns($class)
+    {
+        if (!$this->modx->getOption('pdotools_remove_user_sensitive_data', null, true)) {
+            return [];
+        }
+        $class = $this->modx->loadClass($class) ?: $class;
+        foreach ([modUser::class, modUserProfile::class] as $userClass) {
+            if ($class === $userClass || is_subclass_of($class, $userClass)) {
+                return ['password', 'cachepwd', 'salt', 'hash_class', 'sessionid', 'session_stale', 'remote_key', 'remote_data'];
+            }
+        }
+
+        return [];
+    }
+
+
+    /**
+     * @param string $sql
+     * @param string $class
+     *
+     * @return bool
+     */
+    protected function sqlHasTable($sql, $class)
+    {
+        $table = $this->modx->getTableName($class);
+        if (empty($table)) {
+            return false;
+        }
+        $table = trim($table, '`');
+
+        return (bool)preg_match('/\b' . preg_quote($table, '/') . '\b/i', $sql);
+    }
+
+
+    /**
+     * @param string $part
+     * @param mixed $value
+     */
+    protected function reject($part, $value)
+    {
+        $this->rejected = true;
+        $value = is_array($value) ? json_encode($value) : (string)$value;
+        $message = '[pdoTools] Query rejected by security check (' . $part . '): ' . $value;
+        $this->modx->log(modX::LOG_LEVEL_ERROR, $message);
+        $this->addTime($message);
     }
 
 
@@ -353,10 +493,18 @@ class Fetch extends CoreTools
 
                 if (is_string($fields) && !preg_match('/\b' . $alias . '\b|\bAS\b|\(|`/i', $fields)) {
                     if ($fields == 'all' || $fields == '*' || empty($fields)) {
-                        $fields = $this->modx->getSelectColumns($class, $alias);
+                        $fields = ($exclude = $this->sensitiveColumns($class))
+                            ? $this->modx->getSelectColumns($class, $alias, '', $exclude, true)
+                            : $this->modx->getSelectColumns($class, $alias);
                     } else {
                         $fields = $this->modx->getSelectColumns($class, $alias, '', array_map('trim', explode(',', $fields)));
                     }
+                }
+
+                if (!$this->isSafeFragment($fields)) {
+                    $this->reject('select', $fields);
+
+                    return;
                 }
 
                 if ($i == 0 && $this->config['setTotal']) {
@@ -386,7 +534,10 @@ class Fetch extends CoreTools
                 $time = microtime(true);
             }
         } else {
-            $columns = array_keys($this->modx->getFieldMeta($this->config['class']));
+            $columns = array_diff(
+                array_keys($this->modx->getFieldMeta($this->config['class'])),
+                $this->sensitiveColumns($this->config['class'])
+            );
             if (isset($this->config['includeContent']) && empty($this->config['includeContent']) && empty($this->config['useWeblinkUrl'])) {
                 $key = array_search('content', $columns);
                 if ($key !== false) {
@@ -407,6 +558,11 @@ class Fetch extends CoreTools
         if (!empty($this->config['groupby'])) {
             $time = microtime(true);
             $groupby = $this->config['groupby'];
+            if (!$this->isSafeFragment($groupby)) {
+                $this->reject('groupby', $groupby);
+
+                return;
+            }
             $this->query->groupby($groupby);
             $this->addTime('Grouped by <b>' . $groupby . '</b>', microtime(true) - $time);
         }
@@ -1043,6 +1199,9 @@ class Fetch extends CoreTools
         $instance->addWhere();
         $instance->addSort();
         $instance->prepareQuery();
+        if (!$instance->isQueryAllowed()) {
+            return [];
+        }
         $instance->modx->exec('SET SQL_BIG_SELECTS = 1');
         $instance->addTime('SQL prepared <small>"' . $instance->query->toSQL() . '"</small>');
 

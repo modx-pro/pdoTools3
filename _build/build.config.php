@@ -47,4 +47,5 @@ const BUILD_PLUGIN_STATIC = false;
 
 $BUILD_RESOLVERS = [
     //'parser',
+    'cache',
 ];

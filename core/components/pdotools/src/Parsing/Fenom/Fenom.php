@@ -58,6 +58,12 @@ class Fenom extends \Fenom
             $this->removeAccessor('php');
             $options['disable_native_funcs'] = true;
         }
+        if ($pdoTools->config('useFenomSafeInput')) {
+            foreach (SafeInput::ACCESSORS as $accessor) {
+                // Must be a string callable: Fenom treats an array as accessor config
+                $this->addAccessor($accessor, SafeInput::class . '::accessor');
+            }
+        }
         $this->setOptions($options);
 
         $this->_addDefaultModifiers();
