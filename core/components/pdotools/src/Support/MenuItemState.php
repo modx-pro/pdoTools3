@@ -73,7 +73,8 @@ class MenuItemState
         if (
             !empty($config['useWeblinkUrl'])
             && !empty($row['class_key'])
-            && !empty($row['content'])
+            && isset($row['content'])
+            && $row['content'] !== ''
             && $row['class_key'] === modWebLink::class
             && is_numeric(trim($row['content'], '[]~ '))
         ) {

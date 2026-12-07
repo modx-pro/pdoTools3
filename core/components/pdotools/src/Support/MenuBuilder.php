@@ -189,7 +189,7 @@ class MenuBuilder
             $row['classNames'] = $row['classnames'] = $row['classes'] = '';
         }
 
-        if (!empty($this->pdoTools->config('useWeblinkUrl')) && !empty($row['class_key']) && !empty($row['content']) && $row['class_key'] === modWebLink::class) {
+        if (!empty($this->pdoTools->config('useWeblinkUrl')) && !empty($row['class_key']) && isset($row['content']) && $row['content'] !== '' && $row['class_key'] === modWebLink::class) {
             unset($row['context_key']);
             $row['link'] = is_numeric(trim($row['content'], '[]~ '))
                 ? $this->pdoTools->makeUrl((int)trim($row['content'], '[]~ '), $row)
