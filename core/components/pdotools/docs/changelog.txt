@@ -52,6 +52,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.
 - [pdoFetch] `parents_out` now excludes products linked to excluded extra categories. When include and exclude are combined, exclusion wins.
 - [pdoFetch] `&setTotal`: total is now counted with a derived-table `SELECT COUNT(*)` instead of the deprecated `SQL_CALC_FOUND_ROWS` / `FOUND_ROWS()` (removed in MySQL 8.4). GROUP BY/HAVING/DISTINCT semantics without LIMIT are preserved. Select expressions the column normalizer cannot map (executable comments `/*!...*/`/`/*M!...*/`, missing statement metadata, unmatched aliases) make the total unavailable with a log line instead of falling back to the removed API, which a plain `FOUND_ROWS()` used to count anyway.
+- [#315] [pdoPage] Replaced jQuery frontends with one vanilla `pdopage.js` (fetch, URLSearchParams, CSS sticky, IntersectionObserver); `pdopage_load` event replaced with `CustomEvent` `pdopage:load` (legacy jQuery `pdopage_load` trigger kept as a compat shim when jQuery is present).
+- [#315] [pdoPage] Kept `pdoPage.Hash` for custom `frontend_init_js` / filters (pushState query helpers).
+- [#315] [pdoPage] Sticky pagination uses CSS `position: sticky` (may not stick under `overflow: hidden` ancestors).
+
+### Removed
+
+- [#315] [pdoPage] `jquery.pdopage.js` and `jquery.sticky.js` (jQuery dependency).
 
 ## [3.1.1-pl] - 2026-12-07
 
@@ -82,9 +89,6 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Changed
 
 - PHP requirement is 8.1+.
-- [#315] [pdoPage] Replaced jQuery frontends with one vanilla `pdopage.js` (fetch, URLSearchParams, CSS sticky, IntersectionObserver); `pdopage_load` event replaced with `CustomEvent` `pdopage:load`.
-- [#315] [pdoPage] Kept `pdoPage.Hash` for custom `frontend_init_js` / filters (pushState query helpers).
-- [#315] [pdoPage] Sticky pagination uses CSS `position: sticky` (may not stick under `overflow: hidden` ancestors).
 - [#356] [Fenom] array_merge modifier enabled by default.
 - [Fenom] Skip json_decode() when pdotools_fenom_options is empty (PHP 8.3).
 - [pdoTools3#9] [pdoFetch] Extra categories use MiniShop3 (`MiniShop3\Model\msCategoryMember`).
@@ -92,7 +96,6 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Removed
 
-- [#315] [pdoPage] `jquery.pdopage.js` and `jquery.sticky.js` (jQuery dependency).
 - [pdoTools3#9] [pdoFetch] miniShop2 class names and `&disableMS2`. Use `&disableMS3` to skip extra categories.
 
 ### Fixed
