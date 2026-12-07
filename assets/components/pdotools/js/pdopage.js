@@ -111,9 +111,10 @@
 
         /**
          * @param {Object<string, *>} vars
+         * @param {boolean} [replace=false]
          * @returns {void}
          */
-        set: function (vars) {
+        set: function (vars, replace) {
             let hash = '';
             Object.keys(vars).forEach(function (i) {
                 const value = vars[i];
@@ -132,7 +133,7 @@
             if (!this.oldbrowser()) {
                 const query = hash.length ? '?' + hash.substr(1) : '';
                 const url = document.location.pathname + query;
-                window.history.pushState({pdoPage: url}, '', url);
+                window.history[replace ? 'replaceState' : 'pushState']({pdoPage: url}, '', url);
             } else {
                 window.location.hash = hash.substr(1);
             }
@@ -141,22 +142,24 @@
         /**
          * @param {string} key
          * @param {*} val
+         * @param {boolean} [replace=false]
          * @returns {void}
          */
-        add: function (key, val) {
+        add: function (key, val, replace) {
             const hash = this.get();
             hash[key] = val;
-            this.set(hash);
+            this.set(hash, replace);
         },
 
         /**
          * @param {string} key
+         * @param {boolean} [replace=false]
          * @returns {void}
          */
-        remove: function (key) {
+        remove: function (key, replace) {
             const hash = this.get();
             delete hash[key];
-            this.set(hash);
+            this.set(hash, replace);
         },
 
         /** @returns {void} */
@@ -173,13 +176,14 @@
     /**
      * @param {string} key
      * @param {number|string} page
+     * @param {boolean} [replace=false]
      * @returns {void}
      */
-    function setHistory(key, page) {
+    function setHistory(key, page, replace) {
         if (Number(page) === 1) {
-            pdoPage.Hash.remove(key);
+            pdoPage.Hash.remove(key, replace);
         } else {
-            pdoPage.Hash.add(key, page);
+            pdoPage.Hash.add(key, page, replace);
         }
     }
 
@@ -209,12 +213,22 @@
 
     /** @returns {Element|null} */
     Controller.prototype.getRows = function () {
-        return document.querySelector(this.config.rows);
+        const config = this.config;
+        if (!config.rows) {
+            return null;
+        }
+        const wrapper = this.getWrapper();
+        return (wrapper || document).querySelector(config.rows);
     };
 
     /** @returns {Element|null} */
     Controller.prototype.getPagination = function () {
-        return document.querySelector(this.config.pagination);
+        const config = this.config;
+        if (!config.pagination) {
+            return null;
+        }
+        const wrapper = this.getWrapper();
+        return (wrapper || document).querySelector(config.pagination);
     };
 
     /**
@@ -290,6 +304,7 @@
             pagination.classList.add('pdopage-sticky');
         } else {
             pagination.hidden = true;
+            pagination.style.display = 'none';
         }
     };
 
@@ -311,6 +326,7 @@
         const more = document.querySelector(config.more);
         if (more && !hasMore) {
             more.hidden = true;
+            more.style.display = 'none';
         }
         document.addEventListener('click', function (e) {
             const btn = e.target.closest(config.more);
@@ -458,7 +474,9 @@
         if (config.mode === 'button' && (applyMode === 'append' || applyMode === 'force')) {
             const more = document.querySelector(config.more);
             if (more) {
-                more.hidden = Number(data.pages) === Number(data.page) || Number(data.pages) === 0;
+                const hide = Number(data.pages) === Number(data.page) || Number(data.pages) === 0;
+                more.hidden = hide;
+                more.style.display = hide ? 'none' : '';
             }
             return;
         }
@@ -473,18 +491,41 @@
      * @returns {void}
      */
     Controller.prototype.rollback = function () {
+        const config = this.config;
         if (this.previousPage !== null) {
             pdoPage.keys[this.key] = this.previousPage;
-            if (this.config.history) {
-                setHistory(this.key, this.previousPage);
+            if (config.history) {
+                setHistory(this.key, this.previousPage, true);
             }
             this.previousPage = null;
         }
         const wrapper = this.getWrapper();
         if (wrapper) {
             wrapper.classList.remove('loading');
+            wrapper.style.opacity = '';
+            wrapper.style.pointerEvents = '';
         }
+        this.busy = false;
         this.reached = false;
+
+        // IO won't fire again if the sentinel is still intersecting after a failure.
+        if (config.mode === 'scroll' && this.observer && this.sentinel) {
+            const self = this;
+            const sentinel = this.sentinel;
+            setTimeout(function () {
+                if (self.busy || !self.observer || !sentinel) {
+                    return;
+                }
+                const rect = sentinel.getBoundingClientRect();
+                const inView = rect.top < (window.innerHeight || document.documentElement.clientHeight) + 200 && rect.bottom >= 0;
+                if (inView) {
+                    try {
+                        self.observer.unobserve(sentinel);
+                        self.observer.observe(sentinel);
+                    } catch (e) {}
+                }
+            }, 1000);
+        }
     };
 
     /**
@@ -533,16 +574,40 @@
         const requestId = ++this.requestId;
 
         this.busy = true;
-        this.previousPage = Number(pdoPage.keys[key] || 1);
+        if (this.previousPage === null) {
+            this.previousPage = Number(pdoPage.keys[key] || 1);
+        }
         pdoPage.keys[key] = page;
 
         if (typeof pdoPage.callbacks.before === 'function') {
             pdoPage.callbacks.before.apply(pdoPage, [config]);
-        } else if (wrapper && config.mode !== 'scroll') {
+        } else if (wrapper) {
             wrapper.classList.add('loading');
+            if (config.mode !== 'scroll') {
+                wrapper.style.opacity = '0.3';
+                wrapper.style.pointerEvents = 'none';
+            }
         }
 
-        const params = new URLSearchParams(window.location.search);
+        const base = pdoPage.Hash.get() || {};
+        const params = new URLSearchParams();
+        Object.keys(base).forEach(function (name) {
+            if (!Object.prototype.hasOwnProperty.call(base, name) || name === '') {
+                return;
+            }
+            const value = base[name];
+            if (value && typeof value === 'object') {
+                Object.keys(value).forEach(function (j) {
+                    if (Array.isArray(value)) {
+                        params.append(name + '[]', value[j] == null ? '' : String(value[j]));
+                    } else {
+                        params.append(name + '[' + j + ']', value[j] == null ? '' : String(value[j]));
+                    }
+                });
+            } else if (value !== undefined && value !== null) {
+                params.set(name, String(value));
+            }
+        });
         Object.keys(pdoPage.keys).forEach(function (otherKey) {
             if (otherKey !== key) {
                 params.delete(otherKey);
@@ -582,6 +647,8 @@
                 pdoPage.callbacks.after.apply(pdoPage, [config, data]);
             } else if (wrapper) {
                 wrapper.classList.remove('loading');
+                wrapper.style.opacity = '';
+                wrapper.style.pointerEvents = '';
                 if (config.mode === 'default' && config.scrollTop !== false) {
                     const top = wrapper.getBoundingClientRect().top + window.scrollY - 50;
                     window.scrollTo(0, top > 0 ? top : 0);
@@ -592,6 +659,9 @@
             document.dispatchEvent(new CustomEvent('pdopage:load', {
                 detail: {config: config, response: data}
             }));
+            if (window.jQuery) {
+                window.jQuery(document).trigger('pdopage_load', [config, data]);
+            }
         }).catch(function (error) {
             if (requestId !== self.requestId) {
                 return;
