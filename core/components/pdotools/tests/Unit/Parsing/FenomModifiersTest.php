@@ -28,6 +28,9 @@ class FenomModifiersTest extends TestCase
             'htmlentities' => ['&lt;b&gt;', '{$v|htmlentities}', ['v' => '<b>']],
             'limit' => ['Hel', '{$v|limit:3}', ['v' => 'Hello']],
             'esc' => ['&#91;x&#93;', '{$v|esc}', ['v' => '[x]']],
+            'fnmatch-match' => ['1', '{$v|fnmatch:\'*fonts.googleapis.com*\'}', ['v' => 'https://fonts.googleapis.com']],
+            'fnmatch-mismatch' => ['', '{$v|fnmatch:\'*fonts.googleapis.com*\'}', ['v' => 'https://example.com']],
+            'match-alias' => ['1', '{$v|match:\'*fonts*\'}', ['v' => 'https://fonts.googleapis.com']],
         ];
     }
 

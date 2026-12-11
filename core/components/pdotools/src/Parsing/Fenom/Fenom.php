@@ -711,6 +711,21 @@ class Fenom extends \Fenom
             return preg_match($pattern, $value);
         };
 
+        // fnmatch(): Fenom passes the value first, PHP expects the pattern first.
+        // 'match' is an alias kept for compatibility with Fenom\Modifier::match().
+        $this->_modifiers['fnmatch'] =
+        $this->_modifiers['match'] = function ($value, $pattern) {
+            return fnmatch((string)$pattern, (string)$value);
+        };
+
+        // Since PHP 8.0 'match' is a reserved token (T_MATCH) and the Fenom
+        // tokenizer does not classify it as a name, '|match:' in a template
+        // fails to compile ("Unexpected token 'match'", issue #19). Teach the
+        // tokenizer to treat T_MATCH as a string token like other keywords.
+        if (defined('T_MATCH') && !isset(\Fenom\Tokenizer::$macros[\Fenom\Tokenizer::MACRO_STRING][T_MATCH])) {
+            \Fenom\Tokenizer::$macros[\Fenom\Tokenizer::MACRO_STRING][T_MATCH] = 1;
+        }
+
         $this->_modifiers['preg_get'] = function ($value, $pattern, $group = 0) {
             if (!preg_match($pattern, $value, $matches)) {
                 return null;
