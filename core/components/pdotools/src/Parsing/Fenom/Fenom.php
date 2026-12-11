@@ -45,7 +45,11 @@ class Fenom extends \Fenom
         $default_options = [
             'disable_cache' => !$pdoTools->config('useFenomCache'),
             'force_compile' => !$pdoTools->config('useFenomCache'),
-            'force_include' => !$pdoTools->config('useFenomCache'),
+            // Never inline {include} bodies into the outer template: an
+            // inlined template shares the outer $.tpl, so $.tpl.name and
+            // $.tpl.basename never reflect the included template (#17).
+            // Users can re-enable it via pdotools_fenom_options.
+            'force_include' => false,
             'auto_reload' => $pdoTools->config('useFenomCache'),
         ];
         $rawOptions = $modx->getOption('pdotools_fenom_options');
@@ -189,7 +193,9 @@ class Fenom extends \Fenom
             $name = md5($content);
         }
         try {
-            $tpl = $this->getRawTemplate()->source($name, $content, true);
+            $tpl = $this->getRawTemplate()->source($name, $content, false);
+            $this->setTemplateBaseName($tpl, $name);
+            $tpl->compile();
             $this->pdoTools->addTime('Compiled Fenom chunk with name "' . $name . '"');
         } catch (Exception $e) {
             if ($this->modx->getOption('pdotools_fenom_save_on_errors')) {
@@ -197,9 +203,31 @@ class Fenom extends \Fenom
             }
             $this->logFenomError($e, $name, $content, $source, 'compile');
             $tpl = $this->getRawTemplate()->source($name, '', false);
+            $this->setTemplateBaseName($tpl, $name);
         }
 
         return $tpl;
+    }
+
+    /**
+     * Fenom Template::source() sets only _name; _base_name is populated by
+     * load() only, so $.tpl.basename stays at the 'runtime' default for
+     * DB-compiled templates. Mirror load(): drop the provider prefix
+     * before the first ':' if there is one. Must run before compile(),
+     * because the compiled template code exports base_name verbatim.
+     *
+     * @param \Fenom\Template $tpl
+     * @param string $name
+     */
+    protected function setTemplateBaseName($tpl, $name)
+    {
+        $baseName = $name;
+        if (($pos = strpos($name, ':')) !== false) {
+            $baseName = substr($name, $pos + 1);
+        }
+        $property = new \ReflectionProperty($tpl, '_base_name');
+        $property->setAccessible(true);
+        $property->setValue($tpl, $baseName);
     }
 
     /**

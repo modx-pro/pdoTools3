@@ -9,6 +9,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#19] [Fenom] Register `fnmatch` modifier (and `match` alias) and teach the Fenom tokenizer to treat `T_MATCH` as a name on PHP 8. A template expression like `{if ('fonts_site' | option) | fnmatch : '*fonts.googleapis.com*'}` previously rendered its branch unconditionally because the unknown `fnmatch` modifier passed the input value through, and `|match:` failed to compile with "Unexpected token 'match'".
 - [#12] [pdoMenu] A parent weblink lost its `hereClass` when the current resource was not the weblink target: `isHere` was checked only by the resolved target id. Now the real row id is checked as well; `isActive` still follows the resolved target.
+- [#17] [Fenom] `$.tpl.name`/`$.tpl.basename` for templates compiled via `source()` always showed the outer chunk (or md5) and the `runtime` basename, and `{include}` bodies were inlined when Fenom cache was off. Included templates are no longer inlined by default (`force_include=false`, overridable via `pdotools_fenom_options`), and `_base_name` is now populated for `source()`-compiled templates mirroring `Template::load()`.
 
 ## [3.1.1-pl] - 2026-12-07
 
