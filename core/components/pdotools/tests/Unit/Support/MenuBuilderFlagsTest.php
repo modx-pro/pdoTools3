@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ModxPro\PdoTools\Tests\Unit\Support;
 
+use MODX\Revolution\modWebLink;
 use ModxPro\PdoTools\Tests\Support\CapturingTools;
 use ModxPro\PdoTools\Tests\Support\MenuBuilderHarness;
 use ModxPro\PdoTools\Tests\TestCase;
@@ -43,6 +44,65 @@ class MenuBuilderFlagsTest extends TestCase
         $this->assertStringContainsString('first', $pls['classNames']);
         $this->assertStringContainsString('self', $pls['classNames']);
         $this->assertStringContainsString('active', $pls['classNames']);
+    }
+
+    public function testWebLinkParentKeepsHereClassWhenTargetIsNotCurrent(): void
+    {
+        // Current resource is child 12 of weblink row 10; the weblink target
+        // (child 11) is not the current resource. The weblink itself is on
+        // the path, so it must keep isHere/hereClass even though its
+        // resolved rowId (11) is not an ancestor of the current resource.
+        $tools = new CapturingTools($this->modx, [
+            'hereId' => 12,
+            'hereClass' => 'active',
+            'selfClass' => 'self',
+            'useWeblinkUrl' => 1,
+            'tpl' => '@INLINE row',
+        ]);
+        $menu = new MenuBuilderHarness($this->modx, $tools, [10 => 0, 12 => 0]);
+
+        $menu->templateBranch([
+            'id' => 10,
+            'idx' => 1,
+            'last' => false,
+            'pagetitle' => 'WL',
+            'children' => [11, 12],
+            'class_key' => modWebLink::class,
+            'content' => '~11',
+        ]);
+
+        $pls = $tools->lastChunkProperties;
+        $this->assertSame(1, $pls['isHere']);
+        $this->assertSame(0, $pls['isActive']);
+        $this->assertStringContainsString('active', $pls['classNames']);
+        $this->assertStringNotContainsString('self', $pls['classNames']);
+    }
+
+    public function testWebLinkTargetIsCurrentKeepsSelfClass(): void
+    {
+        // Current resource is the weblink target itself: resolved rowId
+        // equals hereId, so the row stays active/self as before.
+        $tools = new CapturingTools($this->modx, [
+            'hereId' => 11,
+            'hereClass' => 'active',
+            'selfClass' => 'self',
+            'useWeblinkUrl' => 1,
+            'tpl' => '@INLINE row',
+        ]);
+        $menu = new MenuBuilderHarness($this->modx, $tools, [10 => 0, 11 => 0]);
+
+        $classes = $menu->getClasses([
+            'id' => 10,
+            'idx' => 1,
+            'last' => false,
+            'level' => 1,
+            'children' => [11, 12],
+            'class_key' => modWebLink::class,
+            'content' => '~11',
+        ]);
+
+        $this->assertStringContainsString('active', $classes);
+        $this->assertStringContainsString('self', $classes);
     }
 
     public function testGetTplPrefersSpecializedChunk(): void
