@@ -231,8 +231,13 @@ class MenuBuilder
     {
         $config = $this->pdoTools->config();
         $rowId = MenuItemState::resolveRowId($row, $config);
+        // With useWeblinkUrl a weblink rowId points at its target (first
+        // child), but the weblink itself may be on the path to the current
+        // resource — check the real row id too, or the parent weblink
+        // loses its hereClass (#12).
+        $isHere = $this->isHere($rowId) || $this->isHere((int)($row['id'] ?? 0));
 
-        return MenuItemState::fromRow($row, $config, $this->isHere($rowId));
+        return MenuItemState::fromRow($row, $config, $isHere);
     }
 
     /**
