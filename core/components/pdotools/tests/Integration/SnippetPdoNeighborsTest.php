@@ -92,6 +92,89 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         }
     }
 
+    public function testReturnModesDoNotBreakNeighbors(): void
+    {
+        // #69: an explicit &return used to leak into the internal Fetch
+        // query — data turned placeholders into "Array", other modes
+        // emptied the output. Internal queries always run in data mode;
+        // the user-facing return only shapes the final output.
+        [$parent, $children] = $this->createNeighborsTree();
+
+        try {
+            $common = [
+                'id' => (int)$children[1]->get('id'),
+                'limit' => 1,
+                'tplWrapper' => '@INLINE [[+prev]][[+up]][[+next]]',
+            ];
+
+            $data = $this->runPdoSnippet('pdoNeighbors', $common + ['return' => 'data']);
+            $this->assertIsArray($data);
+            $this->assertSame('__test_neighbor_1', $data['prev'][0]['pagetitle'] ?? null);
+            $this->assertSame('__test_neighbors_parent', $data['up'][0]['pagetitle'] ?? null);
+            $this->assertSame('__test_neighbor_3', $data['next'][0]['pagetitle'] ?? null);
+
+            $json = $this->runPdoSnippet('pdoNeighbors', $common + ['return' => 'json']);
+            $this->assertIsString($json);
+            $decoded = json_decode((string)$json, true);
+            $this->assertIsArray($decoded);
+            $this->assertSame('__test_neighbor_1', $decoded['prev'][0]['pagetitle'] ?? null);
+            $this->assertSame('__test_neighbors_parent', $decoded['up'][0]['pagetitle'] ?? null);
+            $this->assertSame('__test_neighbor_3', $decoded['next'][0]['pagetitle'] ?? null);
+
+            // Case-insensitive modes, placeholder-carrying data mode, and
+            // loop wrapping must all survive the internal data forcing.
+            $dataUpper = $this->runPdoSnippet('pdoNeighbors', $common + ['return' => 'DATA']);
+            $this->assertIsArray($dataUpper);
+            $this->assertSame('__test_neighbor_1', $dataUpper['prev'][0]['pagetitle'] ?? null);
+
+            $loopCommon = $common;
+            unset($loopCommon['id']);
+            $loopCommon['id'] = (int)$children[0]->get('id');
+            $loopData = $this->runPdoSnippet('pdoNeighbors', $loopCommon + ['return' => 'data', 'loop' => 1]);
+            $this->assertIsArray($loopData);
+            $this->assertSame('__test_neighbor_3', $loopData['prev'][0]['pagetitle'] ?? null);
+
+            $placed = $this->runPdoSnippet('pdoNeighbors', $common + [
+                'return' => 'data',
+                'toSeparatePlaceholders' => 'nbt',
+                'toPlaceholder' => 'nbd',
+            ]);
+            $this->assertSame($data, $placed);
+            // modX::setPlaceholders flattens nested arrays into indexed
+            // placeholder names (nbtprev0pagetitle), it does not keep them.
+            $this->assertSame('__test_neighbor_1', self::$modx->getPlaceholder('nbtprev0pagetitle'));
+            $this->assertSame($data, self::$modx->getPlaceholder('nbd'));
+
+            $jsonPlaced = $this->runPdoSnippet('pdoNeighbors', $common + [
+                'return' => 'json',
+                'toSeparatePlaceholders' => 'nbj',
+            ]);
+            $this->assertIsString($jsonPlaced);
+            $nbjPrev = json_decode((string)self::$modx->getPlaceholder('nbjprev'), true);
+            $this->assertSame('__test_neighbor_1', $nbjPrev[0]['pagetitle'] ?? null);
+
+            // Empty result in data mode: empty buckets, no exit, no crash.
+            $empty = $this->runPdoSnippet('pdoNeighbors', [
+                'id' => (int)$children[1]->get('id'),
+                'parents' => 999999999,
+                'return' => 'data',
+            ]);
+            $this->assertSame(['prev' => [], 'up' => [], 'next' => []], $empty);
+
+            $default = $this->runPdoSnippet('pdoNeighbors', $common);
+            $this->assertStringContainsString('__test_neighbor_1', (string)$default);
+            foreach (['sql', 'ids', 'serialize'] as $mode) {
+                $this->assertSame(
+                    $default,
+                    $this->runPdoSnippet('pdoNeighbors', $common + ['return' => $mode]),
+                    "return=$mode must fall back to chunks rendering"
+                );
+            }
+        } finally {
+            $this->removeTestResources(array_merge([$parent], $children));
+        }
+    }
+
     /**
      * @return array{0: modResource, 1: array<int, modResource>}
      */
