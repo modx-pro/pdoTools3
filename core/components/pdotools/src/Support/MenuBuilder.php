@@ -335,7 +335,10 @@ class MenuBuilder
         if (empty($this->pdoTools->config('showUnpublished'))) {
             $tmp['published'] = 1;
         }
-        if (!empty($this->pdoTools->config('hideUnsearchable'))) {
+        $allConfig = $this->pdoTools->config();
+        if (!empty($allConfig['hideUnsearchable'])
+            || (isset($allConfig['showUnsearchable']) && empty($allConfig['showUnsearchable']))
+        ) {
             $tmp['searchable'] = 1;
         }
 

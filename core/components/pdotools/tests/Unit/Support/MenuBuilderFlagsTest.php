@@ -46,6 +46,42 @@ class MenuBuilderFlagsTest extends TestCase
         $this->assertStringContainsString('active', $pls['classNames']);
     }
 
+    public function testCheckResourceHonoursShowUnsearchableAlias(): void
+    {
+        // #46 re-review: MenuBuilder must treat an empty
+        // showUnsearchable like hideUnsearchable, symmetrically to
+        // Fetch::additionalConditions.
+        $makeMenu = static function ($showUnsearchable) {
+            $modx = new class extends \MODX\Revolution\modX {
+                /** @var array<string, mixed>|null */
+                public $lastCriteria = null;
+
+                public function getCount($class, $criteria = null)
+                {
+                    $this->lastCriteria = $criteria;
+
+                    return 1;
+                }
+            };
+            $tools = new CapturingTools($modx, [
+                'showHidden' => true,
+                'showUnpublished' => true,
+                'showUnsearchable' => $showUnsearchable,
+            ]);
+            $menu = new MenuBuilderHarness($modx, $tools);
+
+            return [$menu, $modx];
+        };
+
+        [$menu, $modx] = $makeMenu(false);
+        $this->assertTrue($menu->checkResource(5));
+        $this->assertSame(1, $modx->lastCriteria['searchable'] ?? null);
+
+        [$menu, $modx] = $makeMenu(true);
+        $this->assertTrue($menu->checkResource(5));
+        $this->assertArrayNotHasKey('searchable', $modx->lastCriteria ?? []);
+    }
+
     public function testWebLinkParentKeepsHereClassWhenTargetIsNotCurrent(): void
     {
         // Current resource is child 12 of weblink row 10; the weblink target

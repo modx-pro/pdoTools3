@@ -47,8 +47,16 @@ if (isset($hideDeleted)) {
 if (isset($published)) {
     $scriptProperties['showUnpublished'] = !$published;
 }
-if (isset($searchable)) {
-    $scriptProperties['showUnsearchable'] = !$searchable;
+if (isset($searchable) && $searchable !== '') {
+    // &searchable wins over a directly passed &hideUnsearchable and
+    // over the injected property default (hideUnsearchable=true), so
+    // write both spellings: hideUnsearchable carries the flag for
+    // Fetch, showUnsearchable is its inverse for the show* family
+    // (#46). A tag-passed string 'false' is truthy in PHP, so exempt
+    // it explicitly, as with forceXML below.
+    $searchableEnabled = !empty($searchable) && !(is_string($searchable) && strtolower($searchable) === 'false');
+    $scriptProperties['hideUnsearchable'] = $searchableEnabled;
+    $scriptProperties['showUnsearchable'] = !$searchableEnabled;
 }
 if (!empty($googleSchema)) {
     $sitemapSchema = $googleSchema;
