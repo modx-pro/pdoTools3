@@ -21,6 +21,12 @@ if (!isset($outputSeparator)) {
     $outputSeparator = "\n";
 }
 $fastMode = !empty($fastMode);
+if (!isset($return)) {
+    $return = 'chunks';
+}
+// Fetch compares return modes case-insensitively; do the same here so
+// &return=`Data`/`JSON` from a tag behave like their lowercase forms.
+$return = strtolower(is_scalar($return) ? (string)$return : 'chunks');
 
 $class = modResource::class;
 $alias = $modx->getAlias($class);
@@ -35,6 +41,10 @@ if (!$resource) {
 $params = $scriptProperties;
 $params['select'] = 'id';
 $params['limit'] = 0;
+// The ids query must always return rows, whatever &return the caller
+// asked for; the user-facing return mode is applied to the final
+// output below (#69).
+$params['return'] = 'data';
 // Programmatic calls may pass parents as an array; normalize it to the
 // string form (in every copy that reaches Fetch) so it goes through the
 // same branch below instead of reaching Fetch::run() explode() as an
@@ -132,17 +142,16 @@ $default = [
 ];
 
 // Merge all properties and run!
+// Force the internal query to data mode for the same reason as $params
+// above: a user &return must not change what run() hands to the loop.
 unset($scriptProperties['limit']);
+$scriptProperties['return'] = 'data';
 $pdoFetch->addTime('Query parameters ready');
 $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
 
 $rows = $pdoFetch->run();
 $prev = array_flip($prev);
 $next = array_flip($next);
-
-if (!isset($return)) {
-    $return = 'chunks';
-}
 $output = ['prev' => [], 'up' => [], 'next' => []];
 foreach ($rows as $row) {
     if (empty($row['menutitle'])) {
@@ -157,7 +166,7 @@ foreach ($rows as $row) {
     }
 
     if (isset($prev[$row['id']])) {
-        if ($return === 'data') {
+        if ($return === 'data' || $return === 'json') {
             $output['prev'][] = $row;
         } else {
             $output['prev'][] = !empty($tplPrev)
@@ -165,7 +174,7 @@ foreach ($rows as $row) {
                 : $pdoFetch->getChunk('', $row);
         }
     } elseif (isset($next[$row['id']])) {
-        if ($return === 'data') {
+        if ($return === 'data' || $return === 'json') {
             $output['next'][] = $row;
         } else {
             $output['next'][] = !empty($tplNext)
@@ -173,7 +182,7 @@ foreach ($rows as $row) {
                 : $pdoFetch->getChunk('', $row);
         }
     } else {
-        if ($return === 'data') {
+        if ($return === 'data' || $return === 'json') {
             $output['up'][] = $row;
         } else {
             $output['up'][] = !empty($tplUp)
@@ -187,6 +196,42 @@ $pdoFetch->addTime('Chunks processed');
 $log = '';
 if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
     $log .= '<pre class="pdoNeighborsLog">' . print_r($pdoFetch->getTime(), 1) . '</pre>';
+}
+
+// Programmatic return modes hand the structured neighbor rows to the
+// caller instead of rendering placeholders/chunks (#69). Placeholder
+// requests are still honored so tag callers do not silently lose output.
+if ($return === 'data' || $return === 'json') {
+    if (!empty($log)) {
+        $modx->setPlaceholder('pdoNeighborsLog', $log);
+    }
+    if ($return === 'data') {
+        if (!empty($toSeparatePlaceholders)) {
+            $placeholders = $output;
+            $placeholders['log'] = $log;
+            $modx->setPlaceholders($placeholders, $toSeparatePlaceholders);
+        }
+        if (!empty($toPlaceholder)) {
+            $modx->setPlaceholder($toPlaceholder, $output);
+        }
+
+        return $output;
+    }
+
+    $json = (string)json_encode($output, JSON_INVALID_UTF8_SUBSTITUTE);
+    if (!empty($toSeparatePlaceholders)) {
+        $placeholders = [];
+        foreach ($output as $key => $bucket) {
+            $placeholders[$key] = (string)json_encode($bucket, JSON_INVALID_UTF8_SUBSTITUTE);
+        }
+        $placeholders['log'] = $log;
+        $modx->setPlaceholders($placeholders, $toSeparatePlaceholders);
+    }
+    if (!empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $json);
+    }
+
+    return $json;
 }
 
 foreach ($output as &$row) {
