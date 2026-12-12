@@ -46,7 +46,12 @@ class MenuItemState
         $state->config = $config;
         $state->level = (int)($row['level'] ?? 1);
         $state->rowId = self::resolveRowId($row, $config);
-        $state->isFirst = isset($row['idx']) && (int)$row['idx'] === 1;
+        // MenuBuilder sets 'first' relative to the starting idx, so
+        // an offset first row (idx > 1) still counts as first (#56);
+        // rows without the flag fall back to the legacy idx === 1.
+        $state->isFirst = isset($row['first'])
+            ? !empty($row['first'])
+            : (isset($row['idx']) && (int)$row['idx'] === 1);
         $state->isLast = !empty($row['last']);
         $state->hasChildren = !empty($row['children']);
         $state->isActive = $state->rowId == ($config['hereId'] ?? 0);

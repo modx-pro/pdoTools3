@@ -83,10 +83,16 @@ class MenuBuilder
     public function templateTree($tree = [])
     {
         $this->tree = $tree;
-        $count = count($tree);
+        // Rows without an id are skipped below without consuming an
+        // idx, so they must not inflate the last-idx boundary (#56).
+        $count = count(array_filter($tree, static fn($r) => !empty($r['id'])));
         $output = '';
 
         $idx = $this->pdoTools->idx;
+        // With an offset the first rendered row does not have idx 1:
+        // first/last are relative to the starting idx (#56).
+        $startIdx = $idx;
+        $lastIdx = $startIdx + $count - 1;
         $this->pdoTools->addTime('Start template tree');
         foreach ($tree as $row) {
             if (empty($row['id'])) {
@@ -94,7 +100,8 @@ class MenuBuilder
             }
             $this->level = 1;
             $row['idx'] = $idx++;
-            $row['last'] = $row['idx'] == $count;
+            $row['first'] = $row['idx'] == $startIdx;
+            $row['last'] = $row['idx'] == $lastIdx;
 
             $output .= $this->templateBranch($row);
         }
@@ -133,9 +140,12 @@ class MenuBuilder
             $idx = $this->pdoTools->idx;
             $this->level++;
             $count = count($row['children']);
+            $startIdx = $idx;
+            $lastIdx = $startIdx + $count - 1;
             foreach ($row['children'] as $v) {
                 $v['idx'] = $idx++;
-                $v['last'] = $v['idx'] == $count;
+                $v['first'] = $v['idx'] == $startIdx;
+                $v['last'] = $v['idx'] == $lastIdx;
 
                 $children .= $this->templateBranch($v);
             }
