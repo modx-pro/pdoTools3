@@ -47,13 +47,17 @@ $rows = $pdoFetch->run();
 // Process rows
 $tree = [];
 foreach ($rows as $row) {
-    $tmp = $row[$dateField];
+    $tmp = $row[$dateField] ?? null;
     if (!is_numeric($tmp)) {
-        $tmp = strtotime($tmp);
+        $tmp = strtotime((string)$tmp);
     }
-    $year = date('Y', $tmp);
-    $month = date('m', $tmp);
-    $day = date('d', $tmp);
+    // #79: keep the normalized timestamp so [[+date]] below formats
+    // the same date the tree grouped by (unparsable values bucket to
+    // 1970-01-01 in the tree, so the placeholder must agree).
+    $row['__pdots'] = $tmp === false ? 0 : (int)$tmp;
+    $year = date('Y', $row['__pdots']);
+    $month = date('m', $row['__pdots']);
+    $day = date('d', $row['__pdots']);
     $tree[$year][$month][$day][] = $row;
 }
 
@@ -75,7 +79,8 @@ foreach ($tree as $year => $months) {
                 $resource['day'] = $day;
                 $resource['month'] = $month;
                 $resource['year'] = $year;
-                $resource['date'] = CoreTools::formatDateTime($dateFormat, $resource[$dateField] ?? null, $modx->getOption('culture', null, 'en'));
+                $resource['date'] = CoreTools::formatDateTime($dateFormat, $resource['__pdots'] ?? 0, $modx->getOption('culture', null, 'en'));
+                unset($resource['__pdots']);
                 $resource['idx'] = $idx++;
                 $resource['menutitle'] = !empty($resource['menutitle'])
                     ? $resource['menutitle']

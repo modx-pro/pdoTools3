@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace ModxPro\PdoTools\Tests\Integration;
 
+use MODX\Revolution\modDocument;
+use MODX\Revolution\modTemplateVar;
+use MODX\Revolution\modTemplateVarResource;
+
 class SnippetPdoArchiveTest extends ModxTestCase
 {
     public function testRunsWithoutFatal(): void
@@ -15,5 +19,83 @@ class SnippetPdoArchiveTest extends ModxTestCase
         ]);
 
         $this->assertTrue(is_string($out) || $out === null);
+    }
+
+    public function testStringAndUnparsableDatesAgreeWithTree(): void
+    {
+        // #79: [[+date]] must format the same normalized date the tree
+        // grouped by — string dates parse, unparsable/missing values
+        // land in the 1970-01-01 bucket in both places.
+        $tv = self::$modx->getObject(modTemplateVar::class, ['name' => 'Port79DateMarker']);
+        if (!$tv) {
+            $tv = self::$modx->newObject(modTemplateVar::class);
+            $tv->set('name', 'Port79DateMarker');
+            $tv->set('caption', 'Port79DateMarker');
+            $tv->set('type', 'textfield');
+            $tv->save();
+        }
+
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_parch79_parent', 0, $template);
+        $strDate = $this->createResource('Parch79Str', (int)$parent->get('id'), $template);
+        $badDate = $this->createResource('Parch79Bad', (int)$parent->get('id'), $template);
+        $missing = $this->createResource('Parch79Missing', (int)$parent->get('id'), $template);
+        $this->setTvValue($tv, $strDate, '2024-01-15 13:45:00');
+        $this->setTvValue($tv, $badDate, 'not-a-date');
+        self::$modx->cacheManager->clearCache();
+
+        try {
+            $out = (string)$this->runPdoSnippet('pdoArchive', [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'dateField' => 'tv.Port79DateMarker',
+                'includeTVs' => 'Port79DateMarker',
+                'dateFormat' => '%Y-%m-%d %H:%M',
+                'tpl' => '@INLINE [[+pagetitle]]|[[+date]];',
+                'limit' => 0,
+            ]);
+
+            $this->assertStringContainsString('Parch79Str|2024-01-15 13:45', $out);
+            $this->assertStringContainsString('Parch79Bad|1970-01-01 00:00', $out);
+            $this->assertStringContainsString('Parch79Missing|1970-01-01 00:00', $out);
+        } finally {
+            foreach ([$missing, $badDate, $strDate, $parent] as $resource) {
+                $resource->remove();
+            }
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
+    private function setTvValue(modTemplateVar $tv, modDocument $resource, string $value): void
+    {
+        $tvValue = self::$modx->getObject(modTemplateVarResource::class, [
+            'tmplvarid' => $tv->get('id'),
+            'contentid' => $resource->get('id'),
+        ]);
+        if (!$tvValue) {
+            $tvValue = self::$modx->newObject(modTemplateVarResource::class);
+            $tvValue->set('tmplvarid', $tv->get('id'));
+            $tvValue->set('contentid', $resource->get('id'));
+        }
+        $tvValue->set('value', $value);
+        $tvValue->save();
+    }
+
+    private function createResource(string $pagetitle, int $parent, int $template): modDocument
+    {
+        $resource = self::$modx->newObject(modDocument::class);
+        $resource->fromArray([
+            'pagetitle' => $pagetitle,
+            'alias' => $pagetitle,
+            'parent' => $parent,
+            'template' => $template,
+            'published' => 1,
+            'deleted' => 0,
+            'hidemenu' => 0,
+            'content' => 'test resource ' . $pagetitle,
+        ], '', true, true);
+        $resource->save();
+
+        return $resource;
     }
 }
