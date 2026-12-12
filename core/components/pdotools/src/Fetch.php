@@ -879,8 +879,15 @@ class Fetch extends CoreTools
                     }
                     break;
                 case 'parents':
+                    // Programmatic calls may pass parents as an array;
+                    // normalize before the empty() check so [0] and '0'
+                    // stay equivalent (both empty for empty()), and
+                    // explode() never sees an array in PHP 8 (#70).
+                    if (is_array($value)) {
+                        $value = implode(',', array_filter($value, 'is_scalar'));
+                    }
                     if (!empty($value)) {
-                        $parents = array_map('trim', explode(',', $value));
+                        $parents = array_map('trim', explode(',', (string)$value));
                         $parents_in = $parents_out = [];
                         foreach ($parents as $v) {
                             if (!is_numeric($v)) {

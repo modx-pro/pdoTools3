@@ -156,6 +156,13 @@ namespace MODX\Revolution {
                 return [$class];
             }
 
+            public function getAlias($class)
+            {
+                $parts = explode('\\', (string)$class);
+
+                return (string)end($parts);
+            }
+
             public function getPK($class)
             {
                 return 'id';

@@ -35,6 +35,17 @@ if (!$resource) {
 $params = $scriptProperties;
 $params['select'] = 'id';
 $params['limit'] = 0;
+// Programmatic calls may pass parents as an array; normalize it to the
+// string form (in every copy that reaches Fetch) so it goes through the
+// same branch below instead of reaching Fetch::run() explode() as an
+// array (#70). Without the $params/$scriptProperties sync the else
+// branch would still hand the raw array to Fetch, where [0] restricts
+// the query while '0' is empty() and skips the parents filter entirely.
+if (isset($parents) && is_array($parents)) {
+    $parents = implode(',', array_filter($parents, 'is_scalar'));
+    $params['parents'] = $parents;
+    $scriptProperties['parents'] = $parents;
+}
 if (!empty($parents) && is_string($parents)) {
     $parents = array_map('trim', explode(',', $parents));
     if (!in_array($resource->parent, $parents)) {
