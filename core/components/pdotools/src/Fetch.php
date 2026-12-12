@@ -1019,7 +1019,9 @@ class Fetch extends CoreTools
     {
         $time = microtime(true);
 
-        if (empty($this->config['tvFilters'])) {
+        // Strict empty check: the string '0' is a valid bare filter value
+        // and must not be discarded by empty() (#55).
+        if (!isset($this->config['tvFilters']) || $this->config['tvFilters'] === '' || $this->config['tvFilters'] === []) {
             return;
         }
         $tvFiltersAndDelimiter = $this->config['tvFiltersAndDelimiter'];
@@ -1044,6 +1046,14 @@ class Fetch extends CoreTools
         $includeTVs = !empty($this->config['includeTVs'])
             ? array_map('trim', explode(',', $this->config['includeTVs']))
             : [];
+        // Bare tvFilters values search only the TVs configured up front.
+        // Snapshot them before the loop below mutates $includeTVs with
+        // specific-filter names, so bare expansion is order-independent
+        // and does not leak TVs between OR groups (#55).
+        $bareTVs = array_values(array_unique(array_filter(
+            $includeTVs,
+            static fn($tv) => $tv !== ''
+        )));
         $where = [];
         if (!empty($this->config['where'])) {
             $tmp = $this->config['where'];
@@ -1060,7 +1070,7 @@ class Fetch extends CoreTools
             $condition = [];
             $filters = explode($tvFiltersAndDelimiter, $tvFilter);
             foreach ($filters as $filter) {
-                $operator = '==';
+                $operator = null;
                 $sqlOperator = 'LIKE';
                 foreach ($operators as $op => $opSymbol) {
                     if (strpos($filter, $op, 1) !== false) {
@@ -1069,7 +1079,25 @@ class Fetch extends CoreTools
                         break;
                     }
                 }
-                $filter = array_map('trim', explode($operator, $filter));
+                if ($operator === null) {
+                    // Bare value form promised by the lexicon: search the
+                    // value in any TV from includeTVs. Without included TVs
+                    // the filter cannot be applied and is skipped instead
+                    // of degenerating into a `value LIKE ''` condition (#55).
+                    $value = trim($filter);
+                    if ($value !== '' && !empty($bareTVs)) {
+                        $quoted = is_numeric($value) ? $value : $this->modx->quote($value);
+                        $ors = [];
+                        foreach ($bareTVs as $tvName) {
+                            $ors[] = $tvName . ' LIKE ' . $quoted;
+                        }
+                        $condition[] = '(' . implode(' OR ', $ors) . ')';
+                    } elseif ($value !== '') {
+                        $this->addTime('Skipped bare tvFilters value without includeTVs: ' . $value);
+                    }
+                    continue;
+                }
+                $filter = array_map('trim', explode($operator, $filter, 2));
                 if (!in_array($filter[0], $includeTVs)) {
                     $includeTVs[] = $filter[0];
                 }
@@ -1079,11 +1107,13 @@ class Fetch extends CoreTools
                     $condition[] = $filter[0] . ' ' . $sqlOperator . ' ' . $filter[1];
                 }
             }
-            $conditions[] = implode(' AND ', $condition);
+            if (!empty($condition)) {
+                $conditions[] = implode(' AND ', $condition);
+            }
         }
         if (count($conditions) > 1) {
             $where[] = '((' . implode(') OR (', $conditions) . '))';
-        } else {
+        } elseif (!empty($conditions)) {
             $where[] = $conditions[0];
         }
 
