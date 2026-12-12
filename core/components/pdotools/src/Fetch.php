@@ -1178,7 +1178,7 @@ class Fetch extends CoreTools
      */
     public function getCollection($class, $where = '', array $config = [])
     {
-        $instance = new self($this->modx, $config, $this->fenom);
+        $instance = new static($this->modx, $config, $this->fenom);
 
         $config['class'] = $class;
         $config['limit'] = !isset($config['limit'])
@@ -1207,6 +1207,10 @@ class Fetch extends CoreTools
         $instance->addSort();
         $instance->prepareQuery();
         if (!$instance->isQueryAllowed()) {
+            // Keep the timings placeholder populated on the reject path
+            // too, exactly like the success path below (#50).
+            $this->modx->setPlaceholder('pdoTools.log', $instance->getTime());
+
             return [];
         }
         $instance->modx->exec('SET SQL_BIG_SELECTS = 1');
