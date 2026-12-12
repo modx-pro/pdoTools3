@@ -86,11 +86,21 @@ $tmp = [
     ],
 ];
 $excludeUserIds = [];
+$forceEmptyResult = false;
+// Case-folding must cover non-ASCII names (ci collations fold them,
+// plain strtolower() does not) (#62 re-review).
+$foldCase = static function ($value) {
+    $value = (string)$value;
+    return function_exists('mb_strtolower') ? mb_strtolower($value) : strtolower($value);
+};
 foreach ($tmp as $k => $p) {
     if (!empty($$k)) {
         $$k = array_map('trim', explode(',', $$k));
         ${$k . '_in'} = ${$k . '_out'} = $fetch_in = $fetch_out = [];
         foreach ($$k as $v) {
+            if ($v === '' || $v === '-') {
+                continue;
+            }
             if (is_numeric($v)) {
                 if ($v[0] == '-') {
                     ${$k . '_out'}[] = abs($v);
@@ -106,7 +116,13 @@ foreach ($tmp as $k => $p) {
             }
         }
 
+        $foundFetchIn = $foundFetchOut = [];
+        $lookupOk = true;
         if (!empty($fetch_in) || !empty($fetch_out)) {
+            // The lookup may return names in DB case while the tag used
+            // another case (ci collations): classify case-insensitively.
+            $fetchInMap = array_fill_keys(array_map($foldCase, $fetch_in), true);
+            $fetchOutMap = array_fill_keys(array_map($foldCase, $fetch_out), true);
             $q = $modx->newQuery($p['class'], [$p['name'] . ':IN' => array_merge($fetch_in, $fetch_out)]);
             $q->select('id,' . $p['name']);
             $tstart = microtime(true);
@@ -114,12 +130,62 @@ foreach ($tmp as $k => $p) {
                 $modx->queryTime += microtime(true) - $tstart;
                 $modx->executedQueries++;
                 while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
-                    if (in_array($row[$p['name']], $fetch_in)) {
+                    $lowerRowName = $foldCase((string)$row[$p['name']]);
+                    $isIn = isset($fetchInMap[$lowerRowName]);
+                    $isOut = isset($fetchOutMap[$lowerRowName]);
+                    if ($isIn) {
                         ${$k . '_in'}[] = $row['id'];
-                    } else {
+                        $foundFetchIn[$lowerRowName] = true;
+                        if ($isOut) {
+                            $foundFetchOut[$lowerRowName] = true;
+                        }
+                    } elseif ($isOut) {
                         ${$k . '_out'}[] = $row['id'];
+                        $foundFetchOut[$lowerRowName] = true;
                     }
                 }
+            } else {
+                // A failed lookup must not masquerade as unresolved
+                // names (previous fail-open behaviour is kept here).
+                $lookupOk = false;
+            }
+        }
+
+        // #62: names that resolved to nothing must not silently drop
+        // the filter. Warn about every unresolved name; a positive
+        // filter that resolved to an empty id list forces an empty
+        // result instead of showing everyone.
+        if ($lookupOk) {
+            $unresolvedIn = [];
+            foreach ($fetch_in as $name) {
+                if (!isset($foundFetchIn[$foldCase($name)])) {
+                    $unresolvedIn[] = $name;
+                }
+            }
+            $unresolvedOut = [];
+            foreach ($fetch_out as $name) {
+                if (!isset($foundFetchOut[$foldCase($name)])) {
+                    $unresolvedOut[] = $name;
+                }
+            }
+            $unresolvedIn = array_values(array_unique($unresolvedIn));
+            $unresolvedOut = array_values(array_unique($unresolvedOut));
+            if (!empty($unresolvedIn) || !empty($unresolvedOut)) {
+                $clean = static fn($names) => str_replace(["\r", "\n"], ' ', implode(',', $names));
+                $parts = [];
+                if (!empty($unresolvedIn)) {
+                    $parts[] = 'unresolved &' . $k . ' name(s): ' . $clean($unresolvedIn);
+                }
+                if (!empty($unresolvedOut)) {
+                    $parts[] = 'unresolved excluded &' . $k . ' name(s): -' . $clean($unresolvedOut);
+                }
+                $message = '[pdoTools] pdoUsers: ' . implode('; ', $parts) . '.';
+                $modx->log(\MODX\Revolution\modX::LOG_LEVEL_WARN, $message);
+                $pdoFetch->addTime($message);
+            }
+            if (!empty($fetch_in) && empty(${$k . '_in'})) {
+                $where[$alias_class . '.id:IN'] = [0];
+                $forceEmptyResult = true;
             }
         }
 
@@ -205,6 +271,11 @@ if ($computedNotIn !== null) {
         (array)$computedNotIn,
         (array)($where[$alias_class . '.id:NOT IN'] ?? [])
     )));
+}
+if ($forceEmptyResult) {
+    // A custom where with the same key must not resurrect rows for a
+    // positive filter that resolved to nothing (#62 re-review).
+    $where[$alias_class . '.id:IN'] = [0];
 }
 $pdoFetch->addTime('Conditions prepared');
 

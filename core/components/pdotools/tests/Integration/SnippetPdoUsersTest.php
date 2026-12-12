@@ -117,6 +117,28 @@ class SnippetPdoUsersTest extends ModxTestCase
         $this->assertContains('pdousers61one', $byName);
     }
 
+    public function testUnresolvedNamesEmptyResultAndCaseInsensitiveMatch(): void
+    {
+        // #62: a positive name that resolves to nothing must yield an
+        // empty result instead of silently dropping the filter; name
+        // matching is case-insensitive on ci collations.
+        $this->ensureUser('pdousers62main');
+
+        $this->assertSame([], $this->usernamesFrom(['users' => 'pdousers62ghost']));
+
+        $upper = $this->usernamesFrom(['users' => 'PDOUSERS62MAIN']);
+        $this->assertContains('pdousers62main', $upper);
+
+        $mixed = $this->usernamesFrom(['users' => 'pdousers62main,pdousers62ghost']);
+        $this->assertContains('pdousers62main', $mixed);
+
+        // Non-ASCII case folding (mb_strtolower): a Cyrillic username
+        // in another case still resolves on ci collations.
+        $this->ensureUser('пдоюз62главный');
+        $cyrillic = $this->usernamesFrom(['users' => 'ПДОЮЗ62ГЛАВНЫЙ']);
+        $this->assertContains('пдоюз62главный', $cyrillic);
+    }
+
     public function testListsAdminUser(): void
     {
         $out = $this->runPdoSnippet('pdoUsers', [
