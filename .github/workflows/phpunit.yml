@@ -37,6 +37,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: intl
           coverage: none
           tools: composer
       - name: Install
@@ -71,7 +72,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_mysql, mysqli, gd, zip, json, xml, mbstring, curl, tokenizer
+          extensions: pdo_mysql, mysqli, gd, zip, json, xml, mbstring, curl, tokenizer, intl
           coverage: none
           tools: composer
       - name: Install package deps

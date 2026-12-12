@@ -492,12 +492,13 @@ class Fenom extends \Fenom
                 $time = !is_numeric($date)
                     ? strtotime($date)
                     : $date;
+                $culture = $modx->getOption('culture', null, 'en');
                 if ($time >= strtotime('today')) {
-                    $output = $modx->lexicon('today_at', ['time' => strftime('%I:%M %p', $time)]);
+                    $output = $modx->lexicon('today_at', ['time' => CoreTools::formatDateTime('%I:%M %p', $time, $culture)]);
                 } elseif ($time >= strtotime('yesterday')) {
-                    $output = $modx->lexicon('yesterday_at', ['time' => strftime('%I:%M %p', $time)]);
+                    $output = $modx->lexicon('yesterday_at', ['time' => CoreTools::formatDateTime('%I:%M %p', $time, $culture)]);
                 } else {
-                    $output = strftime($format, $time);
+                    $output = CoreTools::formatDateTime($format, $time, $culture);
                 }
             }
 

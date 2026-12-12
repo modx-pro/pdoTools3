@@ -1,5 +1,6 @@
 <?php
 
+use ModxPro\PdoTools\CoreTools;
 use ModxPro\PdoTools\Fetch;
 use MODX\Revolution\modSnippet;
 use MODX\Revolution\modWebLink;
@@ -15,7 +16,7 @@ $tplMonth = $modx->getOption('tplMonth', $scriptProperties);
 $tplDay = $modx->getOption('tplDay', $scriptProperties);
 $tpl = $modx->getOption('tpl', $scriptProperties);
 $dateField = $modx->getOption('dateField', $scriptProperties, 'createdon', true);
-$dateFormat = $modx->getOption('dateFormat', $scriptProperties, 'H:i', true);
+$dateFormat = $modx->getOption('dateFormat', $scriptProperties, '%H:%M', true);
 $outputSeparator = $modx->getOption('outputSeparator', $scriptProperties, "\n");
 
 // Adding extra parameters into special place so we can put them in a results
@@ -74,7 +75,7 @@ foreach ($tree as $year => $months) {
                 $resource['day'] = $day;
                 $resource['month'] = $month;
                 $resource['year'] = $year;
-                $resource['date'] = strftime($dateFormat, $resource[$dateField]);
+                $resource['date'] = CoreTools::formatDateTime($dateFormat, $resource[$dateField] ?? null, $modx->getOption('culture', null, 'en'));
                 $resource['idx'] = $idx++;
                 $resource['menutitle'] = !empty($resource['menutitle'])
                     ? $resource['menutitle']
