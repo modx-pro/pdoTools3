@@ -1369,14 +1369,57 @@ class CoreTools
             ? (int) $this->modx->getPlaceholder($this->config['totalVar'])
             : 0;
 
+        // The PK is defined by the class and need not be 'id' (#88).
+        $pkRaw = $this->modx->getPK($this->config['class']);
+        $pks = array_values(array_filter(
+            is_array($pkRaw) ? $pkRaw : [$pkRaw],
+            static fn($pk) => is_string($pk) && $pk !== ''
+        ));
+
         foreach ($rows as $key => $row) {
             /** @var modAccessibleObject $object */
             $object = $this->modx->newObject($this->config['class']);
-            $object->_fields['id'] = $row['id'];
+            $pkValues = [];
+            $missingPk = empty($pks);
+            if (is_array($row)) {
+                // Hydrate from the row so findPolicy() sees every selected
+                // field it may bind (not only the PK): modElement binds
+                // 'category', modTemplateVar its own fields, etc. (#88).
+                $object->fromArray($row);
+                foreach ($pks as $pk) {
+                    if (array_key_exists($pk, $row)) {
+                        $pkValues[$pk] = $row[$pk];
+                    } else {
+                        foreach ($row as $rowKey => $rowValue) {
+                            if (strcasecmp((string)$rowKey, $pk) === 0) {
+                                $pkValues[$pk] = $rowValue;
+                                continue 2;
+                            }
+                        }
+                        $missingPk = true;
+                    }
+                }
+            } elseif (count($pks) === 1) {
+                // Scalar rows (return=ids shape) carry the PK directly.
+                $pkValues[$pks[0]] = $row;
+            } else {
+                $missingPk = true;
+            }
+            foreach ($pkValues as $pk => $pkValue) {
+                $object->_fields[$pk] = $pkValue;
+            }
+            if ($missingPk) {
+                // Fail closed: without the PK the policy cannot be bound
+                // and checkPolicy() would pass the row through (#88).
+                unset($rows[$key]);
+                $this->addTime($this->config['class'] . ' row was excluded from results, because its primary key is missing from the selected fields');
+                $total = max(0, $total - 1);
+                continue;
+            }
             if ($object instanceof modAccessibleObject && !$object->checkPolicy($permissions)) {
                 unset($rows[$key]);
-                $this->addTime($this->config['class'] . ' #' . $row['id'] . ' was excluded from results, because you do not have enough permissions');
-                $total--;
+                $this->addTime($this->config['class'] . ' #' . implode(',', $pkValues) . ' was excluded from results, because you do not have enough permissions');
+                $total = max(0, $total - 1);
             }
         }
 

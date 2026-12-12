@@ -68,6 +68,8 @@ namespace MODX\Revolution {
             public $placeholders = [];
             /** @var array<string, mixed> */
             public $classMap = [];
+            /** @var array<string, array<int, string>> field universe per class for getSelectColumns() */
+            public $selectableColumns = [];
             /** @var array<string, mixed> */
             public $elementCache = [];
             public $queryTime = 0;
@@ -205,6 +207,61 @@ namespace MODX\Revolution {
             {
                 return false;
             }
+
+            public function loadClass($className, $path = null, $ignoreCase = false, $load = true)
+            {
+                if (class_exists($className)) {
+                    return $className;
+                }
+                $fqcn = 'MODX\\Revolution\\' . ltrim((string)$className, '\\');
+
+                return class_exists($fqcn) ? $fqcn : false;
+            }
+
+            // Mirrors xPDO::getSelectColumns(): $columns is an include list
+            // unless $exclude is truthy, in which case it is the exclude list.
+            public function getSelectColumns($className, $tableAlias = '', $columnPrefix = '', $columns = [], $exclude = false)
+            {
+                $all = $this->selectableColumns[$className] ?? ['id', 'pagetitle'];
+                if (!$exclude && !empty($columns) && is_array($columns)) {
+                    $names = array_values(array_intersect($columns, $all));
+                } elseif ($exclude && is_array($columns)) {
+                    $names = array_values(array_diff($all, $columns));
+                } else {
+                    $names = $all;
+                }
+                $aliasPart = $tableAlias !== '' ? '`' . $tableAlias . '`.' : '';
+
+                return implode(', ', array_map(
+                    static function ($field) use ($aliasPart, $columnPrefix) {
+                        $column = $aliasPart . '`' . $field . '`';
+
+                        return $columnPrefix !== ''
+                            ? $column . ' AS ' . $columnPrefix . $field
+                            : $column;
+                    },
+                    $names
+                ));
+            }
+        }
+    }
+
+    if (!class_exists(modAccessibleObject::class, false)) {
+        class modAccessibleObject
+        {
+            /** @var array<string, mixed> */
+            public $_fields = [];
+
+            public function checkPolicy($context = '')
+            {
+                return true;
+            }
+        }
+    }
+
+    if (!class_exists(modResource::class, false)) {
+        class modResource
+        {
         }
     }
 

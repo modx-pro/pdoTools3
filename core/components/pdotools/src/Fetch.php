@@ -501,6 +501,31 @@ class Fetch extends CoreTools
                     }
                 }
 
+                // checkPermissions() needs the main class PK (every
+                // component of it) in every row; a select without it made
+                // policy checks bind a null PK and leak protected rows
+                // (#88). Presence is judged by the field's output name,
+                // so `id AS rid` or MD5(id) do not count as the PK.
+                $configClass = ltrim($this->config['class'], '\\');
+                if (strpos($configClass, '\\') === false) {
+                    $configClass = 'MODX\\Revolution\\' . $configClass;
+                }
+                if (ltrim($class, '\\') === $configClass
+                    && !empty($this->config['checkPermissions'])
+                ) {
+                    foreach (array_map('trim', explode(',', (string)$this->pk)) as $pkComponent) {
+                        if ($pkComponent === '' || $this->fieldsContainPk($fields, $pkComponent)) {
+                            continue;
+                        }
+                        $pkColumn = "`{$alias}`.`{$pkComponent}`";
+                        if (is_array($fields)) {
+                            $fields[] = $pkColumn;
+                        } else {
+                            $fields = ((string)$fields === '' ? '' : rtrim((string)$fields) . ',') . $pkColumn;
+                        }
+                    }
+                }
+
                 if (!$this->isSafeFragment($fields)) {
                     $this->reject('select', $fields);
 
@@ -549,6 +574,76 @@ class Fetch extends CoreTools
         }
     }
 
+
+    /**
+     * Whether a select-fields fragment already produces the PK column
+     * under its own name (what FETCH_ASSOC rows will carry as key).
+     * Expressions without an AS alias produce their full text as key,
+     * so MD5(id) deliberately does not count as containing the PK.
+     *
+     * @param string|array $fields
+     * @param string $pk
+     * @return bool
+     */
+    protected function fieldsContainPk($fields, $pk)
+    {
+        $list = is_array($fields) ? $fields : $this->splitSelectList((string)$fields);
+        foreach ($list as $field) {
+            $field = trim((string)$field);
+            if ($field === '') {
+                continue;
+            }
+            $key = null;
+            if (preg_match('/\bAS\s+`([^`]+)`\s*$/i', $field, $m)) {
+                $key = $m[1];
+            } elseif (preg_match('/\bAS\s+`?([A-Za-z0-9_]+)`?\s*$/i', $field, $m)) {
+                $key = $m[1];
+            } elseif (strpos($field, '(') === false
+                && preg_match('/(?:`?[\w]+`?\.)?`?([\w]+)`?\s*$/', $field, $m)
+            ) {
+                $key = $m[1];
+            }
+            if ($key !== null && strcasecmp($key, $pk) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Split a select list on top-level commas (commas inside
+     * parentheses stay with their function field).
+     *
+     * @param string $fields
+     * @return array<int, string>
+     */
+    protected function splitSelectList($fields)
+    {
+        $parts = [];
+        $depth = 0;
+        $current = '';
+        $length = strlen($fields);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $fields[$i];
+            if ($char === '(') {
+                $depth++;
+            } elseif ($char === ')') {
+                $depth = max(0, $depth - 1);
+            }
+            if ($char === ',' && $depth === 0) {
+                $parts[] = $current;
+                $current = '';
+                continue;
+            }
+            $current .= $char;
+        }
+        if (trim($current) !== '') {
+            $parts[] = $current;
+        }
+
+        return $parts;
+    }
 
     /**
      * Group query by given field
