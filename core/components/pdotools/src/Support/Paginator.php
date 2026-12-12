@@ -206,11 +206,34 @@ class Paginator
                 'page' => $page,
             ]);
             $link = str_replace($pls['pl'], $pls['vl'], $this->pdoTools->config('pageLinkScheme'));
-            $pcre = preg_replace('#\d+#', '(\d+)', preg_replace('#\#.*#', '', $link));
+            // Strip pattern built from the scheme template: substitute
+            // the pageVarKey value, quote everything, then turn only
+            // the page placeholder into a (\d+) group. Quoting a
+            // pattern that already contains the group escaped it, so
+            // the current page segment was never stripped from the
+            // URL and got duplicated (#59). Digit runs in the static
+            // part of the scheme stay literal anchors, and a trailing
+            // slash is optional so slash-terminated schemes also
+            // match a URL without the final slash.
+            $pcre = preg_replace('#\#.*#', '', $this->pdoTools->config('pageLinkScheme'));
+            $pcre = str_replace(
+                [$pls['pl']['pageVarKey'], $pls['pl']['!pageVarKey'] ?? '[[!+pageVarKey]]'],
+                $pls['vl']['pageVarKey'],
+                $pcre
+            );
+            $pcre = preg_quote($pcre, '#');
+            $pcre = str_replace(
+                [preg_quote($pls['pl']['page'], '#'), preg_quote($pls['pl']['!page'] ?? '[[!+page]]', '#')],
+                '(\d+)',
+                $pcre
+            );
+            if (substr($pcre, -1) === '/') {
+                $pcre .= '?';
+            }
         }
 
         $href = !empty($link)
-            ? preg_replace('#' . preg_quote($pcre, '#') . '#', '', $url)
+            ? preg_replace('#' . $pcre . '#', '', $url, 1)
             : $url;
         if ($page > 1 || ($page === 1 && !empty($this->pdoTools->config('ajax')))) {
             if (!empty($link)) {
