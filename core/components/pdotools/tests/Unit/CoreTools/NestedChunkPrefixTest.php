@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ModxPro\PdoTools\Tests\Unit\CoreTools;
+
+use ModxPro\PdoTools\CoreTools;
+use ModxPro\PdoTools\Tests\TestCase;
+
+class NestedChunkPrefixTest extends TestCase
+{
+    private function toolsForChunk(string $content, array $config = []): CoreTools
+    {
+        $element = new \MODX\Revolution\modChunk();
+        $element->name = 'testchunk45';
+        $element->setContent($content);
+        $element->setProperties([]);
+
+        $modx = new class($element) extends \MODX\Revolution\modX {
+            /** @var \MODX\Revolution\modChunk */
+            public $fakeElement;
+
+            public function __construct($element)
+            {
+                parent::__construct();
+                $this->fakeElement = $element;
+            }
+
+            public function getObject($class, $criteria = null)
+            {
+                return $this->fakeElement;
+            }
+        };
+
+        // setConfig() re-reads useFenom from pdotools_fenom_default,
+        // so pin it off there to actually exercise the non-Fenom path
+        // instead of Fenom's early return on non-Fenom content.
+        $modx->config['pdotools_fenom_default'] = false;
+
+        return new CoreTools($modx, array_merge(['useFenom' => false], $config));
+    }
+
+    public function testQuickPlaceholderInsertsContentWhenPropertyPresent(): void
+    {
+        // #45: <!--pdotools_introtext <em>[[+introtext]]</em>--> is a
+        // 2.x quick placeholder: with introtext present, its content
+        // is substituted at [[+introtext]] and the comment is gone.
+        $tools = $this->toolsForChunk(
+            '[[+introtext]]<!--pdotools_introtext <em>[[+introtext]]</em>--> (id=[[+id]])'
+        );
+
+        $output = $tools->getChunk('testchunk45', ['introtext' => 'Intro', 'id' => 7]);
+
+        $this->assertSame('<em>Intro</em> (id=7)', $output);
+        $this->assertStringNotContainsString('<!--pdotools_', $output);
+    }
+
+    public function testQuickPlaceholderClearsWhenPropertyEmpty(): void
+    {
+        $tools = $this->toolsForChunk(
+            '[[+introtext]]<!--pdotools_introtext <em>[[+introtext]]</em>--> (id=[[+id]])'
+        );
+
+        $output = $tools->getChunk('testchunk45', ['introtext' => '', 'id' => 7]);
+
+        $this->assertSame(' (id=7)', $output);
+        $this->assertStringNotContainsString('<!--pdotools_', $output);
+    }
+
+    public function testBangQuickPlaceholderInsertsWhenPropertyEmpty(): void
+    {
+        $tools = $this->toolsForChunk(
+            '[[+introtext]]<!--pdotools_!introtext <em>none</em>-->'
+        );
+
+        $this->assertSame(
+            '<em>none</em>',
+            $tools->getChunk('testchunk45', ['introtext' => ''])
+        );
+        $this->assertSame(
+            'Intro',
+            $tools->getChunk('testchunk45', ['introtext' => 'Intro'])
+        );
+    }
+
+    public function testCommentDoesNotLeakIntoParseChunk(): void
+    {
+        $tools = $this->toolsForChunk(
+            'Hello [[+name]]<!--pdotools_name <b>[[+name]]</b>-->'
+        );
+
+        $output = $tools->parseChunk('testchunk45', ['name' => 'World']);
+
+        // parseChunk has no quick-placeholder stage (2.x parity): the
+        // comment is extracted at load time and the anchor takes the
+        // plain property value.
+        $this->assertSame('Hello World', $output);
+    }
+
+    public function testCustomNestedChunkPrefix(): void
+    {
+        $tools = $this->toolsForChunk(
+            '[[+x]]<!--myprefix_x <i>[[+x]]</i>-->',
+            ['nestedChunkPrefix' => 'myprefix_']
+        );
+
+        $output = $tools->getChunk('testchunk45', ['x' => 'val']);
+
+        $this->assertSame('<i>val</i>', $output);
+    }
+
+    public function testRegexMetacharsInPrefixAreQuoted(): void
+    {
+        $tools = $this->toolsForChunk(
+            '[[+x]]<!--a.b#c-_x <i>[[+x]]</i>-->',
+            ['nestedChunkPrefix' => 'a.b#c-_']
+        );
+
+        $output = $tools->getChunk('testchunk45', ['x' => 'val']);
+
+        $this->assertSame('<i>val</i>', $output);
+    }
+
+    public function testEmptyPrefixDisablesExtraction(): void
+    {
+        $tools = $this->toolsForChunk(
+            '[[+x]]<!--pdotools_x <i>[[+x]]</i>-->',
+            ['nestedChunkPrefix' => '']
+        );
+
+        $output = $tools->getChunk('testchunk45', ['x' => 'val']);
+
+        // Opt-out: with an empty prefix the mechanism is disabled and
+        // the comment is left untouched (guard against '<!--' matching
+        // every HTML comment).
+        $this->assertStringContainsString('<!--pdotools_x', $output);
+    }
+
+    public function testMissingPropertyIsTreatedAsEmpty(): void
+    {
+        $tools = $this->toolsForChunk(
+            '[[+x]]<!--pdotools_x <i>[[+x]]</i>-->'
+        );
+
+        $output = $tools->getChunk('testchunk45', ['other' => 1]);
+
+        $this->assertSame('', $output);
+    }
+}

@@ -265,6 +265,69 @@ namespace MODX\Revolution {
         }
     }
 
+    if (!class_exists(modElement::class, false)) {
+        class modElement
+        {
+            /** @var bool */
+            public $_cacheable = true;
+            /** @var bool */
+            public $_processed = false;
+            /** @var string */
+            public $_content = '';
+            /** @var string */
+            public $name = '';
+            /** @var string */
+            protected $content = '';
+            /** @var array<string, mixed> */
+            protected $properties = [];
+
+            public function setContent($content): void
+            {
+                $this->content = (string)$content;
+            }
+
+            public function getContent()
+            {
+                return $this->content;
+            }
+
+            public function setProperties(array $properties): void
+            {
+                $this->properties = $properties;
+            }
+
+            public function getProperties()
+            {
+                return $this->properties;
+            }
+
+            public function get($key, $default = null)
+            {
+                if ($key === 'name') {
+                    return $this->name;
+                }
+                if ($key === 'id') {
+                    return 0;
+                }
+
+                return $default;
+            }
+
+            public function process(array $properties = [], $content = '')
+            {
+                return $content;
+            }
+        }
+
+        class modChunk extends modElement
+        {
+        }
+
+        class modScript extends modElement
+        {
+        }
+    }
+
     if (!class_exists(modParser::class, false)) {
         class modParser
         {

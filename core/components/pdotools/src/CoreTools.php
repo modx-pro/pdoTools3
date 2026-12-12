@@ -72,6 +72,7 @@ class CoreTools
     {
         $this->config = array_merge([
             'fastMode' => false,
+            'nestedChunkPrefix' => 'pdotools_',
             'offset' => 0,
 
             'checkPermissions' => '',
@@ -761,6 +762,29 @@ class CoreTools
             ? $this->getFenom()->process($data, $properties)
             : $data['content'];
 
+        // Processing quick placeholders from <!--pdotools_...-->
+        // comments (2.x parity, #45): a regular name inserts its
+        // content when the property is non-empty (else clears the
+        // placeholder); a '!name' inserts when the property is empty.
+        if (!empty($data['placeholders']) && strpos($content, '[[') !== false) {
+            $flat = $this->flattenArray($properties);
+            $pl = $data['placeholders'];
+            foreach ($pl as $k => $v) {
+                if (($k[0] ?? '') === '!') {
+                    if (empty($flat[substr($k, 1)])) {
+                        $pl[substr($k, 1)] = $v;
+                    }
+                    unset($pl[$k]);
+                } elseif (empty($flat[$k])) {
+                    $pl[$k] = '';
+                }
+            }
+            if (!empty($pl)) {
+                $mpl = $this->makePlaceholders($pl);
+                $content = str_replace($mpl['pl'], $mpl['vl'], $content);
+            }
+        }
+
         // Processing given placeholders
         if ((strpos($content, '[[') !== false) && !empty($properties)) {
             $pl = $this->makePlaceholders($properties);
@@ -1164,6 +1188,37 @@ class CoreTools
             return false;
         }
 
+        // Extract <!--pdotools_<name> <content>--> quick-placeholder
+        // comments (2.x parity, #45): the comment is removed from the
+        // content and its inner part is kept as a placeholder that
+        // getChunk() substitutes conditionally on the properties.
+        // Intentional deviations from 2.x: the prefix is preg_quote()d,
+        // and an empty nestedChunkPrefix disables extraction entirely
+        // instead of matching every HTML comment.
+        $placeholders = [];
+        $nestedChunkPrefix = (string)($this->config['nestedChunkPrefix'] ?? '');
+        if (!($element instanceof modScript)
+            && $nestedChunkPrefix !== ''
+            && is_string($content)
+            && strpos($content, '<!--' . $nestedChunkPrefix) !== false
+        ) {
+            $matches = [];
+            if (preg_match_all(
+                '#<!--' . preg_quote($nestedChunkPrefix, '#') . '(.*?)[\s|\n|\r\n](.*?)-->#s',
+                $content,
+                $matches
+            )) {
+                $src = [];
+                foreach ($matches[1] as $k => $v) {
+                    $src[] = $matches[0][$k];
+                    $placeholders[$v] = $matches[2][$k];
+                }
+                if (!empty($src)) {
+                    $content = str_replace($src, '', $content);
+                }
+            }
+        }
+
         if ($sourceFile === '' && $element instanceof modElement && method_exists($element, 'isStatic') && $element->isStatic()) {
             $file = $element->getSourceFile();
             if (!empty($file)) {
@@ -1185,6 +1240,7 @@ class CoreTools
             'cacheable' => $cacheable,
             'elementName' => $elementName,
             'sourceFile' => $sourceFile,
+            'placeholders' => $placeholders,
         ];
         $this->setStore($cache_key, $data, $type);
 
