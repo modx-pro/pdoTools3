@@ -135,20 +135,35 @@ foreach (['where'] as $v) {
 $pdoFetch->addTime('Conditions prepared');
 
 // Fields to select
+// #74: compare column names case-insensitively, but never lowercase
+// the name passed to includeTVs — TV names are case-sensitive, and
+// destroying their case breaks the lookup entirely on binary
+// collations (ci collations happen to mask it).
+$foldCase = static function ($value) {
+    $value = (string)$value;
+    return function_exists('mb_strtolower') ? mb_strtolower($value) : strtolower($value);
+};
 $resourceColumns = array_keys($modx->getFieldMeta($class));
-$field = strtolower($field);
-if (in_array($field, $resourceColumns)) {
-    $scriptProperties['select'] = [$alias => $field];
+$columnByLower = [];
+foreach ($resourceColumns as $column) {
+    $columnByLower[$foldCase($column)] = $column;
+}
+$field = trim((string)$field);
+$fieldLower = $foldCase($field);
+if (isset($columnByLower[$fieldLower])) {
+    $scriptProperties['select'] = [$alias => $columnByLower[$fieldLower]];
     $scriptProperties['includeTVs'] = '';
 } elseif ($isResource) {
     $scriptProperties['select'] = [$alias => 'id'];
     $scriptProperties['includeTVs'] = $field;
 }
 // Additional default field
+$defaultLower = '';
 if (!empty($default)) {
-    $default = strtolower($default);
-    if (in_array($default, $resourceColumns)) {
-        $scriptProperties['select'][$alias] .= ',' . $default;
+    $default = trim((string)$default);
+    $defaultLower = $foldCase($default);
+    if (isset($columnByLower[$defaultLower])) {
+        $scriptProperties['select'][$alias] .= ',' . $columnByLower[$defaultLower];
     } elseif ($isResource) {
         $scriptProperties['includeTVs'] = empty($scriptProperties['includeTVs'])
             ? $default
@@ -159,7 +174,7 @@ if (!empty($default)) {
 $scriptProperties['disableConditions'] = true;
 if ($row = $pdoFetch->getArray($class, $where, $scriptProperties)) {
     foreach ($row as $k => $v) {
-        if (strtolower($k) == $field && $v != '') {
+        if ($foldCase($k) == $fieldLower && $v != '') {
             $output = $v;
             break;
         }
@@ -167,7 +182,7 @@ if ($row = $pdoFetch->getArray($class, $where, $scriptProperties)) {
 
     if (empty($output) && !empty($default)) {
         foreach ($row as $k => $v) {
-            if (strtolower($k) == $default && $v != '') {
+            if ($foldCase($k) == $defaultLower && $v != '') {
                 $output = $v;
                 break;
             }
