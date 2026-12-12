@@ -25,6 +25,47 @@ class FenomCompileTest extends TestCase
         $this->assertRender('[[+limit]]', '{ignore}[[+limit]]{/ignore}');
     }
 
+    public function testCacheBlockCompilesToCacheManagerCalls(): void
+    {
+        // Port of pdoTools PR #357: the {cache} block compiles to a
+        // cacheManager get/set pair with a === false/null miss check.
+        // Execution is covered by the integration FenomCacheBlockTest;
+        // here we only compile (the unit stub has no cache manager).
+        $tpl = $this->fenom()->compileCode(
+            "{cache 'unit357' lifetime=60}BODY{\$x}{/cache}",
+            'cacheblock.tpl'
+        );
+        $code = $tpl->getTemplateCode();
+
+        $this->assertStringContainsString('cacheManager->get', $code);
+        $this->assertStringContainsString('cacheManager->set', $code);
+        $this->assertStringContainsString('=== false ||', $code);
+    }
+
+    public function testCacheBlockPositionalLifetimeCompiles(): void
+    {
+        $tpl = $this->fenom()->compileCode(
+            "{cache 'unit357pos' 120}BODY{/cache}",
+            'cacheblockpos.tpl'
+        );
+        $this->assertStringContainsString(
+            "cacheManager->set('unit357pos'",
+            $tpl->getTemplateCode()
+        );
+        $this->assertStringContainsString('(int)120', $tpl->getTemplateCode());
+    }
+
+    public function testCacheBlockRejectsNonLiteralName(): void
+    {
+        $error = $this->compileError('{cache $x}BODY{/cache}');
+
+        $messages = $error->getMessage();
+        for ($e = $error->getPrevious(); $e !== null; $e = $e->getPrevious()) {
+            $messages .= ' ' . $e->getMessage();
+        }
+        $this->assertStringContainsString('Invalid cache name', $messages);
+    }
+
     public function testTplBasenameReflectsChunkName(): void
     {
         // Template::source() does not set _base_name (load() does), so

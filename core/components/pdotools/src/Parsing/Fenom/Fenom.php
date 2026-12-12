@@ -828,6 +828,52 @@ class Fenom extends \Fenom
             return preg_split($pattern, $value);
         };
 
+        // {cache 'name' lifetime=3600}...{/cache} — memoize the block
+        // output in the MODX cache (port of pdoTools PR #357 with its
+        // review remarks applied). The name must be a plain string
+        // literal without path separators; a cache hit is checked with
+        // === false/null (xPDO providers return null on miss), so
+        // empty and '0' contents are cached correctly too.
+        // WARNING: the key is a single global MODX cache key with
+        // lifetime 0 = never expires by default — the frozen fragment
+        // (including user/context-dependent parts rendered at the
+        // Fenom stage) is served to everyone until manually purged.
+        $this->addBlockCompiler(
+            'cache',
+            static function ($tokens, $scope) {
+                $name = false;
+                $cname = $scope->tpl->parsePlainArg($tokens, $name);
+                $params = ['lifetime' => 0];
+                $params = $scope->tpl->parseParams($tokens, $params);
+                if (isset($params[0])) {
+                    $params['lifetime'] = $params[0];
+                }
+
+                if ($name === false || $name === '' || strpbrk($name, '/\\') !== false || strpos($name, '..') !== false) {
+                    throw new \RuntimeException('Invalid cache name');
+                }
+
+                $scope['name'] = $cname;
+                $scope['params'] = $params;
+                $scope['var'] = $scope->tpl->tmpVar();
+
+                // The try/catch keeps the output buffer balanced when
+                // the block body throws: Fenom's fetch() cleans exactly
+                // one buffer level on exceptions, which must be its own.
+                return "{$scope['var']} = \$var[\"_modx\"]->cacheManager->get({$scope['name']});\n"
+                    . "if ({$scope['var']} === false || {$scope['var']} === null) {\n"
+                    . "ob_start();\n"
+                    . "try {\n";
+            },
+            static function ($tokens, $scope) {
+                return "} catch (\\Throwable \$e) { ob_end_clean(); throw \$e; }\n"
+                    . "{$scope['var']} = ob_get_clean();\n"
+                    . "\$var[\"_modx\"]->cacheManager->set({$scope['name']}, {$scope['var']}, (int){$scope['params']['lifetime']});\n"
+                    . "}\n"
+                    . "echo {$scope['var']};\n";
+            }
+        );
+
     }
 
 
