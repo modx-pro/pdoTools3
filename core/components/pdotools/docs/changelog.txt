@@ -43,6 +43,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Changed
 
 - PHP requirement is 8.1+.
+- [#315] [pdoPage] Replaced jQuery frontends with one vanilla `pdopage.js` (fetch, URLSearchParams, CSS sticky, IntersectionObserver); `pdopage_load` event replaced with `CustomEvent` `pdopage:load`.
+- [#315] [pdoPage] Kept `pdoPage.Hash` for custom `frontend_init_js` / filters (pushState query helpers).
+- [#315] [pdoPage] Sticky pagination uses CSS `position: sticky` (may not stick under `overflow: hidden` ancestors).
 - [#356] [Fenom] array_merge modifier enabled by default.
 - [Fenom] Skip json_decode() when pdotools_fenom_options is empty (PHP 8.3).
 - [pdoTools3#9] [pdoFetch] Extra categories use MiniShop3 (`MiniShop3\Model\msCategoryMember`).
@@ -50,6 +53,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Removed
 
+- [#315] [pdoPage] `jquery.pdopage.js` and `jquery.sticky.js` (jQuery dependency).
 - [pdoTools3#9] [pdoFetch] miniShop2 class names and `&disableMS2`. Use `&disableMS3` to skip extra categories.
 
 ### Fixed
