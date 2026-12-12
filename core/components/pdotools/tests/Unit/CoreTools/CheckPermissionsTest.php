@@ -132,4 +132,37 @@ class CheckPermissionsTest extends TestCase
 
         $this->assertSame([], $tools->checkPermissions([['pagetitle' => 'no-pk-here']]));
     }
+
+    public function testPkKeyCaseDifferenceStillBindsPolicy(): void
+    {
+        // #88 Codecov follow-up: FETCH_ASSOC may return the PK under a
+        // differently-cased key (e.g. 'UID'); the case-insensitive
+        // fallback must still bind it into _fields['uid'].
+        $tools = $this->makeTools('uid', static fn($f) => ($f['uid'] ?? null) === 2);
+
+        $rows = [
+            ['UID' => 1, 'pagetitle' => 'public'],
+            ['UID' => 2, 'pagetitle' => 'protected'],
+        ];
+
+        $this->assertSame(
+            [0 => ['UID' => 1, 'pagetitle' => 'public']],
+            $tools->checkPermissions($rows)
+        );
+    }
+
+    public function testScalarRowWithCompositePkFailsClosed(): void
+    {
+        // #88 Codecov follow-up: a scalar row cannot carry every
+        // component of a composite PK, so it is excluded fail-closed
+        // even when checkPolicy would allow it.
+        $tools = $this->makeTools(['a', 'b'], static fn($f) => false);
+
+        $rows = [
+            ['a' => 1, 'b' => 3],
+            5,
+        ];
+
+        $this->assertSame([0 => ['a' => 1, 'b' => 3]], $tools->checkPermissions($rows));
+    }
 }

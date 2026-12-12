@@ -157,6 +157,33 @@ class AddSelectsPkTest extends TestCase
         $this->assertSame(2, substr_count($joined, '`modResource`.`id`'));
     }
 
+    public function testArraySelectGetsPkAppended(): void
+    {
+        // #88 Codecov follow-up: the array (JSON) form of select reaches
+        // the force block as an array, so the PK must be appended as an
+        // element rather than concatenated into a string.
+        $joined = implode(',', $this->capturedSelects([
+            'select' => ['modResource' => ['pagetitle']],
+            'checkPermissions' => 'list',
+        ]));
+
+        $this->assertStringContainsString('pagetitle', $joined);
+        $this->assertStringContainsString('`modResource`.`id`', $joined);
+    }
+
+    public function testEmptyFieldInSelectListIsSkipped(): void
+    {
+        // #88 Codecov follow-up: an empty element between commas in a
+        // raw select string must be skipped by the PK detection, and
+        // the real PK still forced.
+        $joined = implode(',', $this->capturedSelects([
+            'select' => '`modResource`.`pagetitle`,,`modResource`.`menuindex`',
+            'checkPermissions' => 'list',
+        ]));
+
+        $this->assertStringContainsString('`modResource`.`id`', $joined);
+    }
+
     public function testCompositePkForcesAllComponents(): void
     {
         $modx = new class extends \MODX\Revolution\modX {
