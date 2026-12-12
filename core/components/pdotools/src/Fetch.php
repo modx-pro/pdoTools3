@@ -875,6 +875,7 @@ class Fetch extends CoreTools
             'showDeleted' => 'deleted',
             'hideContainers' => 'isfolder',
             'hideUnsearchable' => 'searchable',
+            'showUnsearchable' => 'searchable',
             'context' => 'context_key',
         ];
 
@@ -936,6 +937,11 @@ class Fetch extends CoreTools
                     break;
                 case 'hideUnsearchable':
                     if (!empty($value)) {
+                        $where[$alias . '.searchable'] = 1;
+                    }
+                    break;
+                case 'showUnsearchable':
+                    if (empty($value)) {
                         $where[$alias . '.searchable'] = 1;
                     }
                     break;
