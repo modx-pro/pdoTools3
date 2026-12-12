@@ -85,6 +85,7 @@ $tmp = [
         'join' => $alias_member . '.role',
     ],
 ];
+$excludeUserIds = [];
 foreach ($tmp as $k => $p) {
     if (!empty($$k)) {
         $$k = array_map('trim', explode(',', $$k));
@@ -98,7 +99,7 @@ foreach ($tmp as $k => $p) {
                 }
             } else {
                 if ($v[0] == '-') {
-                    $fetch_out[] = $v;
+                    $fetch_out[] = substr($v, 1);
                 } else {
                     $fetch_in[] = $v;
                 }
@@ -126,12 +127,54 @@ foreach ($tmp as $k => $p) {
             $where[$p['join'] . ':IN'] = ${$k . '_in'};
         }
         if (!empty(${$k . '_out'})) {
-            $where[$p['join'] . ':NOT IN'] = ${$k . '_out'};
+            if ($k === 'users') {
+                $where[$p['join'] . ':NOT IN'] = ${$k . '_out'};
+            } else {
+                // #61: exclude the users themselves, not the membership
+                // row — a NOT IN on user_group/role lets a user through
+                // via any other membership row.
+                $memberField = substr($p['join'], strpos($p['join'], '.') + 1);
+                $mq = $modx->newQuery($member, [$memberField . ':IN' => ${$k . '_out'}]);
+                $mq->select('member');
+                $mtstart = microtime(true);
+                if ($mq->prepare() && $mq->stmt->execute()) {
+                    $modx->queryTime += microtime(true) - $mtstart;
+                    $modx->executedQueries++;
+                    while ($mrow = $mq->stmt->fetch(PDO::FETCH_ASSOC)) {
+                        if (!empty($mrow['member'])) {
+                            $excludeUserIds[] = $mrow['member'];
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
-if (!empty($groups_in) || !empty($groups_out) || !empty($roles_in) || !empty($roles_out)) {
+if (!empty($excludeUserIds)) {
+    $where[$alias_class . '.id:NOT IN'] = array_values(array_unique(array_merge(
+        $excludeUserIds,
+        $where[$alias_class . '.id:NOT IN'] ?? []
+    )));
+}
+
+// The membership join is only needed for positive group/role
+// filters; exclusions above work on the user id directly (#61). It
+// stays when a custom where/select/sortby/groupby references the
+// member alias, so such queries keep working in exclusion-only calls.
+$customRefsMember = false;
+foreach (['where', 'innerJoin', 'select', 'sortby', 'groupby'] as $customKey) {
+    $customValue = $scriptProperties[$customKey] ?? null;
+    if (is_string($customValue) && strpos($customValue, $alias_member) !== false) {
+        $customRefsMember = true;
+        break;
+    }
+    if (is_array($customValue) && strpos((string)json_encode($customValue), $alias_member) !== false) {
+        $customRefsMember = true;
+        break;
+    }
+}
+if (!empty($groups_in) || !empty($roles_in) || $customRefsMember) {
     $innerJoin[$alias_member] = ['class' => $member, 'alias' => $alias_member, 'on' => "$alias_class.id = $alias_member.member"];
 }
 
@@ -142,6 +185,7 @@ $select = [
 ];
 
 // Add custom parameters
+$computedNotIn = $where[$alias_class . '.id:NOT IN'] ?? null;
 foreach (['where', 'innerJoin', 'select'] as $v) {
     if (!empty($scriptProperties[$v])) {
         $tmp = $scriptProperties[$v];
@@ -153,6 +197,14 @@ foreach (['where', 'innerJoin', 'select'] as $v) {
         }
     }
     unset($scriptProperties[$v]);
+}
+if ($computedNotIn !== null) {
+    // A custom where with the same key must not silently drop the
+    // computed exclusions — union them back in (#61 re-review).
+    $where[$alias_class . '.id:NOT IN'] = array_values(array_unique(array_merge(
+        (array)$computedNotIn,
+        (array)($where[$alias_class . '.id:NOT IN'] ?? [])
+    )));
 }
 $pdoFetch->addTime('Conditions prepared');
 
