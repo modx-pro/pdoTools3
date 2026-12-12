@@ -15,11 +15,38 @@ if (!empty($returnIds)) {
 } elseif (!isset($return)) {
     $scriptProperties['return'] = $return = 'chunks';
 }
+// &class must be resolved once, before the Fetch service is created
+// and before anything is derived from it: previously the raw value
+// leaked into the final array_merge() and changed only the FROM
+// table, breaking the SQL built for modUser (#47).
+$class = modUser::class;
+$classWarning = '';
+$requestedClass = trim((string)($scriptProperties['class'] ?? ''));
+if ($requestedClass !== '') {
+    $requestedClass = ltrim($requestedClass, '\\');
+    if (strpos($requestedClass, '\\') === false && class_exists('MODX\\Revolution\\' . $requestedClass)) {
+        $requestedClass = 'MODX\\Revolution\\' . $requestedClass;
+    }
+    if (class_exists($requestedClass)) {
+        // Canonicalize case: xPDO class maps are case-sensitive.
+        $requestedClass = (new \ReflectionClass($requestedClass))->getName();
+    }
+    if ($requestedClass === modUser::class || is_subclass_of($requestedClass, modUser::class)) {
+        $class = $requestedClass;
+    } else {
+        $safeRequestedClass = str_replace(["\r", "\n"], ' ', $requestedClass);
+        $classWarning = '[pdoTools] pdoUsers: class "' . $safeRequestedClass . '" is not modUser or a subclass of it, falling back to modUser.';
+    }
+}
+$scriptProperties['class'] = $class;
+
 $modx->services['pdotools_config'] = $scriptProperties;
 $pdoFetch = $modx->services->get(Fetch::class);
 $pdoFetch->addTime('pdoTools loaded');
-
-$class = modUser::class;
+if ($classWarning !== '') {
+    $modx->log(\MODX\Revolution\modX::LOG_LEVEL_WARN, $classWarning);
+    $pdoFetch->addTime($classWarning);
+}
 $alias_class = $modx->getAlias($class);
 $profile = modUserProfile::class;
 $alias_profile = $modx->getAlias($profile);
