@@ -15,6 +15,7 @@ use ModxPro\PdoTools\Parsing\Fenom\Fenom;
 use ModxPro\PdoTools\Support\CacheKey;
 
 
+#[AllowDynamicProperties]
 class CoreTools
 {
     /** @var modX $modx */
@@ -136,6 +137,117 @@ class CoreTools
             return $this;
         }
         return $this->config[$key] ?? $default;
+    }
+
+    /**
+     * Backward compatibility with 2.x, where $modx/$config/$store/$timings
+     * were public properties of the old pdoTools class. External code and
+     * templates written against 2.x still read/write them directly; since
+     * 3.x they are protected, so mirror the old public surface through
+     * magic accessors instead of letting external access fatal (#50).
+     * Prefer the explicit accessors (config(), getStore()/setStore(),
+     * getTime()) in new code. __get returns by reference so element
+     * writes like $obj->config['x'] = 1 keep working.
+     *
+     * @param string $name
+     * @return mixed
+     */
+    public function &__get($name)
+    {
+        if (in_array($name, ['modx', 'config', 'store', 'timings'], true)) {
+            return $this->$name;
+        }
+        $property = $this->resolveDeclaredProperty($name);
+        if ($property !== null && !$property->isPublic()) {
+            $this->throwInaccessiblePropertyError($name, $property);
+        }
+        // Native undefined-property reads warn with E_WARNING, which
+        // trigger_error() cannot emit (E_USER_* only) — closest equivalent.
+        trigger_error('Undefined property: ' . static::class . '::$' . $name, E_USER_WARNING);
+        $value = null;
+
+        return $value;
+    }
+
+    /**
+     * @param string $name
+     * @return bool
+     */
+    public function __isset($name)
+    {
+        return in_array($name, ['modx', 'config', 'store', 'timings'], true) && isset($this->$name);
+    }
+
+    /**
+     * Writes stay limited to the mutable-by-design properties: replacing
+     * $modx or wiping $timings (the audit log) from outside — e.g. from a
+     * template with $pdoTools access — must not become possible through
+     * the compat layer. Undeclared names keep native dynamic-property
+     * semantics.
+     *
+     * @param string $name
+     * @param mixed $value
+     */
+    public function __set($name, $value)
+    {
+        if (in_array($name, ['config', 'store'], true)) {
+            $this->$name = $value;
+
+            return;
+        }
+        $property = $this->resolveDeclaredProperty($name);
+        if ($property !== null && !$property->isPublic()) {
+            $this->throwInaccessiblePropertyError($name, $property);
+        }
+        $this->$name = $value;
+    }
+
+    /**
+     * External unset() of a writable compat property (config/store)
+     * resets it to its declared default instead of leaving it
+     * uninitialized for internal readers. modx/timings stay read-only
+     * here too: unsetting them must not bypass the __set protection
+     * (a wiped audit log or a nulled modx would be a silent footgun).
+     * Undeclared names are a silent no-op, as natively.
+     *
+     * @param string $name
+     */
+    public function __unset($name)
+    {
+        $property = $this->resolveDeclaredProperty($name);
+        if ($property === null) {
+            return;
+        }
+        if (!in_array($name, ['config', 'store'], true)) {
+            $this->throwInaccessiblePropertyError($name, $property);
+        }
+        $this->$name = $property->getDefaultValue();
+    }
+
+    /**
+     * @param string $name
+     * @return \ReflectionProperty|null the declaring-class property, if any
+     */
+    private function resolveDeclaredProperty($name)
+    {
+        for ($class = static::class; $class; $class = get_parent_class($class)) {
+            if (property_exists($class, $name)) {
+                return new \ReflectionProperty($class, $name);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param string $name
+     * @param \ReflectionProperty $property
+     * @throws \Error
+     */
+    private function throwInaccessiblePropertyError($name, $property)
+    {
+        $visibility = $property->isPrivate() ? 'private' : 'protected';
+        throw new \Error('Cannot access ' . $visibility . ' property ' . static::class . '::$' . $name);
     }
 
     /**

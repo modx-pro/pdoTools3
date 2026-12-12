@@ -112,6 +112,16 @@ namespace MODX\Revolution {
                 $this->logs[] = ['level' => $level, 'message' => $message];
             }
 
+            public function setPlaceholder($key, $value)
+            {
+                $this->placeholders[$key] = $value;
+            }
+
+            public function getPlaceholder($key, $default = null)
+            {
+                return $this->placeholders[$key] ?? $default;
+            }
+
             public function lexicon($key, array $params = [], $language = '')
             {
                 return $key;
@@ -166,6 +176,11 @@ namespace MODX\Revolution {
             public function getPK($class)
             {
                 return 'id';
+            }
+
+            public function getTableName($class)
+            {
+                return $this->classMap[$class]['table'] ?? null;
             }
 
             public function getChildIds($id, $depth = 10, array $options = [])
