@@ -222,15 +222,19 @@ if ($return === 'data') {
         'items' => $output,
     ]);
     $pdoFetch->addTime('Rows wrapped');
-
-    if ($modx->user->isAuthenticated('mgr') && !empty($showLog)) {
-        $modx->setPlaceholder('pdoSitemapLog', print_r($pdoFetch->getTime(), true));
-    }
 }
-if (!empty($forceXML)) {
+
+if ($modx->user->isAuthenticated('mgr') && !empty($showLog)) {
+    $modx->setPlaceholder('pdoSitemapLog', print_r($pdoFetch->getTime(), true));
+}
+// forceXML sends the XML body and terminates the request; it must not
+// apply to return=data, whose output is an array meant for the caller (#66).
+// A tag-passed string 'false' is truthy in PHP, so exempt it explicitly.
+$forceXMLEnabled = !empty($forceXML) && !(is_string($forceXML) && strtolower($forceXML) === 'false');
+if ($forceXMLEnabled && $return !== 'data') {
     header("Content-Type:text/xml");
     @session_write_close();
     exit($output);
-} else {
-    return $output;
 }
+
+return $output;
