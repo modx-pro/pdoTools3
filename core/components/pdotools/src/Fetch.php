@@ -1293,6 +1293,50 @@ class Fetch extends CoreTools
 
 
     /**
+     * Class used for the fresh instance inside getCollection().
+     *
+     * An explicitly created subclass instance keeps its own class;
+     * a plain Fetch instance honours the pdotools_fetch_class setting
+     * (the same class the service factory in bootstrap.php creates),
+     * so the configured subclass is not lost on this path (#87).
+     * An unset, malformed or non-instantiable setting falls back to the
+     * current class.
+     *
+     * @return string
+     */
+    protected function resolveCollectionClass()
+    {
+        if (static::class !== self::class) {
+            return static::class;
+        }
+        $configuredClass = $this->modx->getOption('pdotools_fetch_class', null, '', true);
+        if (!is_string($configuredClass)) {
+            return static::class;
+        }
+        $configuredClass = ltrim(trim($configuredClass), '\\');
+        if ($configuredClass === '' || strcasecmp($configuredClass, self::class) === 0) {
+            return static::class;
+        }
+        if (!is_subclass_of($configuredClass, self::class)) {
+            return static::class;
+        }
+        // A subclass we cannot construct with the three arguments passed
+        // in getCollection() below must fall back instead of failing
+        // every getCollection() call.
+        $reflection = new \ReflectionClass($configuredClass);
+        $constructor = $reflection->getConstructor();
+        if (!$reflection->isInstantiable()
+            || ($constructor !== null
+                && (!$constructor->isPublic() || $constructor->getNumberOfRequiredParameters() > 3))
+        ) {
+            return static::class;
+        }
+
+        return $reflection->getName();
+    }
+
+
+    /**
      * PDO replacement for modX::getCollection()
      *
      * @param string $class
@@ -1303,7 +1347,8 @@ class Fetch extends CoreTools
      */
     public function getCollection($class, $where = '', array $config = [])
     {
-        $instance = new static($this->modx, $config, $this->fenom);
+        $fetchClass = $this->resolveCollectionClass();
+        $instance = new $fetchClass($this->modx, $config, $this->fenom);
 
         $config['class'] = $class;
         $config['limit'] = !isset($config['limit'])
