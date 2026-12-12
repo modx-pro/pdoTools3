@@ -69,7 +69,7 @@ class Template implements ProviderInterface
                 $properties = $element->getProperties();
             }
             if (!empty($content) && !empty($properties)) {
-                $useFenom = $this->pdoTools->getConfig('useFenom');
+                $useFenom = $this->pdoTools->config('useFenom');
                 $this->pdoTools->config(['useFenom' => false]);
 
                 $content = $this->pdoTools->parseChunk('@INLINE ' . $content, $properties);
