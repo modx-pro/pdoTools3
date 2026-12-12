@@ -60,6 +60,30 @@ class FenomCompileTest extends TestCase
         $this->assertSame('2026-12-02', trim((string)$out));
     }
 
+    public function testFuzzydateTodayBranch(): void
+    {
+        $ts = mktime(10, 30, 0, (int)date('n'), (int)date('j'), (int)date('Y'));
+        $out = $this->fenom()->process(
+            ['name' => 'x', 'content' => '{$t|fuzzydate}'],
+            ['t' => $ts]
+        );
+
+        // The stub lexicon returns the key itself; the branch itself
+        // (including formatDateTime evaluation) is what matters here.
+        $this->assertStringContainsString('today_at', trim((string)$out));
+    }
+
+    public function testFuzzydateYesterdayBranch(): void
+    {
+        $ts = strtotime('yesterday 10:30');
+        $out = $this->fenom()->process(
+            ['name' => 'x', 'content' => '{$t|fuzzydate}'],
+            ['t' => $ts]
+        );
+
+        $this->assertStringContainsString('yesterday_at', trim((string)$out));
+    }
+
     public function testTplBasenameStripsProviderPrefix(): void
     {
         // Template::load() semantics: basename drops the "provider:" prefix.

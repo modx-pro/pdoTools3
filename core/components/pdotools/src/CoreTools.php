@@ -176,7 +176,9 @@ class CoreTools
                 $pattern
             );
             $formatted = $formatter !== false ? $formatter->format($time) : false;
-            if ($formatted !== false) {
+            // An empty result (e.g. ICU 'RRRR' week-year without week
+            // context) is a failure too: fall through to date() below.
+            if ($formatted !== false && $formatted !== '') {
                 return self::replaceDatePlaceholders((string)$formatted, $placeholders, $time);
             }
         }
@@ -218,6 +220,7 @@ class CoreTools
         $special = ['e' => 'day-space', 'k' => 'hour24-space', 'l' => 'hour12-space'];
         if (!$icu) {
             $special['j'] = 'ordinal';
+            $special['g'] = 'iso-year-2';
         } else {
             $special['s'] = 'timestamp';
         }
@@ -301,6 +304,9 @@ class CoreTools
                     break;
                 case 'ordinal':
                     $value = str_pad((string)((int)date('z', $time) + 1), 3, '0', STR_PAD_LEFT);
+                    break;
+                case 'iso-year-2':
+                    $value = substr(date('o', $time), -2);
                     break;
                 case 'timestamp':
                     $value = (string)$time;
