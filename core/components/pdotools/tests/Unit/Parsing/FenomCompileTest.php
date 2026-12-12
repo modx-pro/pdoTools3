@@ -84,6 +84,29 @@ class FenomCompileTest extends TestCase
         $this->assertStringContainsString('yesterday_at', trim((string)$out));
     }
 
+    public function testTplVariableIsPdoToolsWhenFenomModxEnabled(): void
+    {
+        // #90: {$pdoTools} must be the CoreTools instance (as in 2.x),
+        // not the Fenom storage object — calling CoreTools methods from
+        // a template used to fatal with "undefined method Fenom::config()".
+        $this->pdoTools->config(['useFenomMODX' => true]);
+
+        $out = $this->fenom()->process(
+            ['name' => 'x', 'content' => '{$pdoTools->config(\'useFenomMODX\')}'],
+            []
+        );
+        $this->assertSame('1', trim((string)$out));
+
+        // A second CoreTools-only surface: Fenom storage has no config()
+        // at all, and get_class() is unavailable in templates under
+        // deny-native-funcs, so pin the instance via its config values.
+        $cacheOut = $this->fenom()->process(
+            ['name' => 'tplvar-cache', 'content' => '{$pdoTools->config(\'cachePath\')}'],
+            []
+        );
+        $this->assertStringContainsString('cache', trim((string)$cacheOut));
+    }
+
     public function testTplBasenameStripsProviderPrefix(): void
     {
         // Template::load() semantics: basename drops the "provider:" prefix.

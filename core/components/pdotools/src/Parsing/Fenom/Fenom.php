@@ -140,7 +140,9 @@ class Fenom extends \Fenom
             // Add system objects
             if (!empty($this->pdoTools->config('useFenomMODX'))) {
                 $properties['modx'] = $this->modx;
-                $properties['pdoTools'] = $this;
+                // Deliberately the CoreTools instance, not $this (Fenom):
+                // templates use {$pdoTools} as pdoTools, as in 2.x (#90).
+                $properties['pdoTools'] = $this->pdoTools;
             }
             try {
                 $content = $tpl->fetch($properties);
