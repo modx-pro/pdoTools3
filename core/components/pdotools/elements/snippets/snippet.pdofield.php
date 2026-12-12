@@ -47,8 +47,16 @@ if (!isset($context)) {
     $context = '';
 }
 
+// Normalize once, after &options extraction: a tag-passed string
+// 'false' is truthy in PHP, so exempt it explicitly (like forceXML
+// handling in pdoSitemap) (#72 re-review).
+$ultimate = !empty($ultimate) && !(is_string($ultimate) && strtolower($ultimate) === 'false');
+
 // Gets the parent from root of context, if specified
-if ($isResource && $id && ($top || $topLevel)) {
+// #72: &ultimate alone (without &top/&topLevel) must also enter this
+// block — the ultimate branch below climbs to the topmost ancestor
+// on its own when both bounds are zero.
+if ($isResource && $id && ($top || $topLevel || $ultimate)) {
     // Select needed context for parents functionality
     if (empty($context)) {
         $q = $modx->newQuery($class, $id);
