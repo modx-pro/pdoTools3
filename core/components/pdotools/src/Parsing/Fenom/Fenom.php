@@ -22,6 +22,10 @@ class Fenom extends \Fenom
     protected $modx;
     /** @var CoreTools $pdoTools */
     protected $pdoTools;
+    /** @var string|null Last compile directory requested (upstream Fenom has no getter) */
+    private $compileDir = null;
+    /** @var bool Compile dir changed by a pdoToolsOnFenomInit handler (#44) */
+    private $compileDirCustomized = false;
 
     /**
      * Fenom constructor.
@@ -39,6 +43,7 @@ class Fenom extends \Fenom
         parent::__construct($provider);
 
         $this->setCompileDir(rtrim($pdoTools->config('cachePath'), '/') . '/file');
+        $initialCompileDir = $this->compileDir;
         $this->addProvider('template', new Template($modx, $pdoTools));
         $this->addProvider('file', new File($modx, $pdoTools));
 
@@ -79,6 +84,9 @@ class Fenom extends \Fenom
                 'config' => $pdoTools->config(),
             ]
         );
+        // A handler that retargeted the compile dir wins over the
+        // cachePath sync in CoreTools::getFenom() (#44 re-review).
+        $this->compileDirCustomized = $this->compileDir !== $initialCompileDir;
     }
 
     /**
@@ -177,7 +185,32 @@ class Fenom extends \Fenom
             }
         }
 
-        return parent::setCompileDir($path);
+        $result = parent::setCompileDir($path);
+        // Keep the stripped path for getCompileDir()/change detection;
+        // upstream resolves it to an absolute directory internally.
+        $this->compileDir = trim(str_replace(MODX_CORE_PATH, '', $dir), '/');
+
+        return $result;
+    }
+
+    /**
+     * Directory currently used for compiled templates (#44).
+     *
+     * @return string|null
+     */
+    public function getCompileDir()
+    {
+        return $this->compileDir;
+    }
+
+    /**
+     * Whether a pdoToolsOnFenomInit handler changed the compile dir (#44).
+     *
+     * @return bool
+     */
+    public function isCompileDirCustomized()
+    {
+        return $this->compileDirCustomized;
     }
 
     /**

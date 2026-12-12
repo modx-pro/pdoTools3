@@ -12,6 +12,7 @@ use MODX\Revolution\modSnippet;
 use MODX\Revolution\modTemplateVar;
 use MODX\Revolution\Sources\modFileMediaSource;
 use ModxPro\PdoTools\Parsing\Fenom\Fenom;
+use ModxPro\PdoTools\Parsing\Fenom\Providers\File;
 use ModxPro\PdoTools\Support\CacheKey;
 
 
@@ -84,8 +85,15 @@ class CoreTools
             'scheme' => '',
             'fenomSyntax' => $this->modx->getOption('pdotools_fenom_syntax', null, '#\{(\$|\/|\w+(\s|\(|\|)|\(|\')#', true),
         ], $config);
-        $this->config['elementsPath'] = $this->modx->getOption('pdotools_elements_path', null, MODX_CORE_PATH . 'elements/', true);
-        $this->config['cachePath'] = $this->modx->getOption('pdotools_cache_path', null, MODX_CORE_PATH . 'cache/pdotools', true);
+        // System settings are defaults only: a non-empty per-call value
+        // wins (#44). Empty/non-string means "not set" — the same
+        // skipEmpty semantics getOption() uses for the settings.
+        if (!is_string($this->config['elementsPath'] ?? null) || $this->config['elementsPath'] === '') {
+            $this->config['elementsPath'] = $this->modx->getOption('pdotools_elements_path', null, MODX_CORE_PATH . 'elements/', true);
+        }
+        if (!is_string($this->config['cachePath'] ?? null) || $this->config['cachePath'] === '') {
+            $this->config['cachePath'] = $this->modx->getOption('pdotools_cache_path', null, MODX_CORE_PATH . 'cache/pdotools', true);
+        }
 
         if ($clean_timings) {
             $this->timings = [];
@@ -441,8 +449,47 @@ class CoreTools
             $class = $this->modx->getOption('pdotools_fenom_class', null, Fenom::class, true);
             $this->modx->services->add('fenom', new $class($this->modx, $this));
         }
+        // The Fenom service is shared between snippet calls; keep its
+        // compile directory in sync with the current per-call cachePath
+        // (#44). setCompileDir() is idempotent for an unchanged path.
+        $fenom = $this->modx->services->get('fenom');
+        $pathsChanged = false;
+        // Fenom::setCompileDir() strips MODX_CORE_PATH for comparison;
+        // keep the same normalization here (an empty base is 'file').
+        $cacheBase = trim(str_replace(MODX_CORE_PATH, '', (string)$this->config('cachePath')), '/');
+        $compileDir = $cacheBase === '' ? 'file' : $cacheBase . '/file';
+        $customized = method_exists($fenom, 'isCompileDirCustomized') && $fenom->isCompileDirCustomized();
+        if (!$customized
+            && (!method_exists($fenom, 'getCompileDir') || $fenom->getCompileDir() !== $compileDir)
+        ) {
+            $fenom->setCompileDir($compileDir);
+            $pathsChanged = true;
+        }
+        // The file provider captures elementsPath in its constructor;
+        // rebuild it too so @FILE chunks honour the per-call path on
+        // every snippet call, not just the first one (#44). A custom
+        // Fenom class may not register a 'file' provider at all —
+        // getProvider() throws in that case, so guard it.
+        try {
+            $fileProvider = $fenom->getProvider('file');
+        } catch (\Throwable $e) {
+            $fileProvider = null;
+        }
+        if ($fileProvider instanceof File) {
+            $elementsPath = !file_exists($this->config('elementsPath'))
+                ? MODX_CORE_PATH . 'cache/'
+                : (string)$this->config('elementsPath');
+            if ($fileProvider->getElementsPath() !== $elementsPath) {
+                $fenom->addProvider('file', new File($this->modx, $this));
+                $pathsChanged = true;
+            }
+        }
+        if ($pathsChanged && method_exists($fenom, 'clearAllCompiles')) {
+            // Compiled templates from a previous path must not be reused.
+            $fenom->clearAllCompiles();
+        }
 
-        return $this->modx->services->get('fenom');
+        return $fenom;
     }
 
     /**

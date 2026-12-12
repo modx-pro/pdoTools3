@@ -6,6 +6,16 @@ namespace ModxPro\PdoTools\Tests\Unit\CoreTools;
 
 use ModxPro\PdoTools\Tests\TestCase;
 
+class NoFileProviderFenomStub44 extends \ModxPro\PdoTools\Parsing\Fenom\Fenom
+{
+    public function __construct(\MODX\Revolution\modX $modx, \ModxPro\PdoTools\CoreTools $pdoTools)
+    {
+        // Deliberately skip parent::__construct(): no 'file' provider.
+        $this->modx = $modx;
+        $this->pdoTools = $pdoTools;
+    }
+}
+
 class ConfigAndTimingsTest extends TestCase
 {
     public function testConfigGetSetAndRead(): void
@@ -34,4 +44,133 @@ class ConfigAndTimingsTest extends TestCase
         $this->assertSame(['a' => 1], $rows[0]['props']);
     }
 
+    public function testPathSystemSettingsAreDefaultsNotOverwrites(): void
+    {
+        // #44: setConfig() used to re-read pdotools_elements_path /
+        // pdotools_cache_path AFTER merging the per-call config, so
+        // &elementsPath from a snippet was silently ignored.
+        $this->modx->config['pdotools_elements_path'] = '/system/elements/';
+        $this->modx->config['pdotools_cache_path'] = '/system/cache/';
+
+        $fresh = new \ModxPro\PdoTools\CoreTools($this->modx, [
+            'elementsPath' => '/custom/elements/',
+            'cachePath' => '/custom/cache/',
+        ]);
+
+        $this->assertSame('/custom/elements/', $fresh->config('elementsPath'));
+        $this->assertSame('/custom/cache/', $fresh->config('cachePath'));
+
+        $defaults = new \ModxPro\PdoTools\CoreTools($this->modx, []);
+        $this->assertSame('/system/elements/', $defaults->config('elementsPath'));
+        $this->assertSame('/system/cache/', $defaults->config('cachePath'));
+
+        // Empty/non-string is "not set" and still falls back, like
+        // getOption(..., true) for the system setting (#44 re-review).
+        foreach (['', null, [], 42, false] as $empty) {
+            $fallback = new \ModxPro\PdoTools\CoreTools($this->modx, [
+                'elementsPath' => $empty,
+                'cachePath' => $empty,
+            ]);
+            $this->assertSame('/system/elements/', $fallback->config('elementsPath'));
+            $this->assertSame('/system/cache/', $fallback->config('cachePath'));
+        }
+    }
+
+    public function testSharedFenomCompileDirFollowsCurrentCachePath(): void
+    {
+        // #44: Fenom is a shared service; a per-call cachePath must
+        // also retarget the compile dir on the second call in the same
+        // request (the service itself is created only once).
+        $first = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => '/custom/cache/first']);
+        $fenom = $first->getFenom();
+        $initial = $fenom->getCompileDir();
+
+        $second = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => '/custom/cache/second']);
+        $this->assertSame($fenom, $second->getFenom());
+        $this->assertNotSame($initial, $fenom->getCompileDir());
+        $this->assertSame(
+            'custom/cache/second/file',
+            $fenom->getCompileDir()
+        );
+
+        // The File provider captures elementsPath in its constructor;
+        // a per-call value must retarget it as well (#44 re-review).
+        $base = sys_get_temp_dir() . '/pdotools44-' . uniqid('', true);
+        $firstElements = $base . '/first';
+        $secondElements = $base . '/second';
+        mkdir($firstElements, 0777, true);
+        mkdir($secondElements, 0777, true);
+        $first->config(['elementsPath' => $firstElements]);
+        $first->getFenom();
+        $this->assertSame(
+            $firstElements,
+            $fenom->getProvider('file')->getElementsPath()
+        );
+        $second->config(['elementsPath' => $secondElements]);
+        $second->getFenom();
+        $this->assertSame(
+            $secondElements,
+            $fenom->getProvider('file')->getElementsPath()
+        );
+    }
+
+    public function testGetFenomToleratesCustomClassWithoutFileProvider(): void
+    {
+        // #44 re-review: a custom pdotools_fenom_class that does not
+        // register a 'file' provider must not fatal in getFenom().
+        $this->modx->config['pdotools_fenom_class'] = 'ModxPro\\PdoTools\\Tests\\Unit\\CoreTools\\NoFileProviderFenomStub44';
+
+        $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => '/tmp/pdotools44-nofile']);
+
+        $this->assertInstanceOf(
+            NoFileProviderFenomStub44::class,
+            $tools->getFenom()
+        );
+    }
+
+    public function testEventCustomizedCompileDirIsNotOverwrittenBySync(): void
+    {
+        // #44 re-review: a compile dir retargeted from a
+        // pdoToolsOnFenomInit handler must win over the cachePath sync.
+        $modx = new class extends \MODX\Revolution\modX {
+            public function invokeEvent($name, array $params = [])
+            {
+                if ($name === 'pdoToolsOnFenomInit' && isset($params['fenom'])) {
+                    $params['fenom']->setCompileDir('custom/compile44');
+                }
+
+                return [];
+            }
+        };
+
+        $tools = new \ModxPro\PdoTools\CoreTools($modx, ['cachePath' => '/tmp/pdotools44-a']);
+        $fenom = $tools->getFenom();
+        $this->assertTrue($fenom->isCompileDirCustomized());
+        $this->assertSame('custom/compile44', $fenom->getCompileDir());
+
+        $other = new \ModxPro\PdoTools\CoreTools($modx, ['cachePath' => '/tmp/pdotools44-b']);
+        $other->getFenom();
+        $this->assertSame('custom/compile44', $fenom->getCompileDir());
+    }
+
+    public function testEmptyCacheBaseNormalizesToFileDir(): void
+    {
+        // #44 re-review: cachePath='/' must not flip-flop the compile
+        // dir between '/file' and 'file' on every getFenom() call.
+        $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => '/']);
+
+        $this->assertSame('file', $tools->getFenom()->getCompileDir());
+        $this->assertSame('file', $tools->getFenom()->getCompileDir());
+    }
+
+    public function testPathPlaceholdersAreExpandedForCallValues(): void
+    {
+        // The placeholder expansion below the merge must still apply
+        // to a per-call value (#44).
+        $fresh = new \ModxPro\PdoTools\CoreTools($this->modx, [
+            'elementsPath' => '{core_path}elements/custom/',
+        ]);
+        $this->assertStringEndsWith('elements/custom/', $fresh->config('elementsPath'));
+        $this->assertStringNotContainsString('{core_path}', $fresh->config('elementsPath'));
+    }
 }
