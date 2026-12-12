@@ -139,6 +139,42 @@ class SnippetPdoUsersTest extends ModxTestCase
         $this->assertContains('пдоюз62главный', $cyrillic);
     }
 
+    public function testStringSelectAndResourceParamGate(): void
+    {
+        // #64: a plain comma-separated &select string must narrow the
+        // user class fields; sensitive fields stay rejected under the
+        // default pdotools_remove_user_sensitive_data; &useWeblinkUrl
+        // must not fabricate a resource URL from the user id.
+        $this->ensureUser('pdousers64main');
+
+        $rows = $this->runPdoSnippet('pdoUsers', [
+            'users' => 'pdousers64main',
+            'return' => 'data',
+            'select' => 'id,username',
+        ]);
+        $this->assertIsArray($rows);
+        $this->assertNotEmpty($rows);
+        $this->assertArrayHasKey('username', $rows[0]);
+        $this->assertArrayNotHasKey('primary_group', $rows[0]);
+
+        // Pin the documented default so the empty result below does
+        // not depend on a customized stand DB (cf. FetchGetCollectionTest).
+        self::$modx->setOption('pdotools_remove_user_sensitive_data', true);
+        $sensitive = $this->runPdoSnippet('pdoUsers', [
+            'users' => 'pdousers64main',
+            'return' => 'data',
+            'select' => 'password,username',
+        ]);
+        $this->assertEmpty($sensitive);
+
+        $chunked = $this->runPdoSnippet('pdoUsers', [
+            'users' => 'pdousers64main',
+            'useWeblinkUrl' => 1,
+            'tpl' => '@INLINE L:[[+link]]:E',
+        ]);
+        $this->assertSame('L::E', trim((string)$chunked));
+    }
+
     public function testListsAdminUser(): void
     {
         $out = $this->runPdoSnippet('pdoUsers', [

@@ -256,7 +256,23 @@ foreach (['where', 'innerJoin', 'select'] as $v) {
     if (!empty($scriptProperties[$v])) {
         $tmp = $scriptProperties[$v];
         if (!is_array($tmp)) {
-            $tmp = json_decode($tmp, true);
+            $decoded = is_string($tmp) ? json_decode($tmp, true) : null;
+            $tmp = $decoded;
+            if (!is_array($tmp) && $v === 'select' && is_string($scriptProperties[$v])) {
+                $rawSelect = trim($scriptProperties[$v]);
+                if (is_string($decoded)) {
+                    $rawSelect = $decoded;
+                }
+                if ($rawSelect !== '' && $rawSelect[0] !== '{' && $rawSelect[0] !== '[') {
+                    // #64: a plain comma-separated &select string (the
+                    // documented form) applies to the user class fields.
+                    $tmp = [$class => $rawSelect];
+                } elseif ($rawSelect !== '' && ($rawSelect[0] === '{' || $rawSelect[0] === '[')) {
+                    $message = '[pdoTools] pdoUsers: &select looks like JSON but cannot be decoded, ignoring it.';
+                    $modx->log(\MODX\Revolution\modX::LOG_LEVEL_WARN, $message);
+                    $pdoFetch->addTime($message);
+                }
+            }
         }
         if (is_array($tmp)) {
             $$v = array_merge($$v, $tmp);
@@ -295,6 +311,27 @@ $default = [
 if (!empty($users_in) && (empty($scriptProperties['sortby']) || $scriptProperties['sortby'] == $alias_class . '.id')) {
     $scriptProperties['sortby'] = "find_in_set(`$alias_class`.`id`,'" . implode(',', $users_in) . "')";
     $scriptProperties['sortdir'] = '';
+}
+
+// Resource-only parameters have no effect for modUser and must not
+// leak to Fetch: TV parameters make it log an error per call,
+// &useWeblinkUrl would fabricate a resource URL from the user id,
+// and there is no content column to include (#64). &includeTVList,
+// &sortbyTV and &tvFilters resurrect the same TV paths inside Fetch,
+// so they are gated here too.
+$ignoredResourceParams = [];
+foreach (['includeTVs', 'includeTVList', 'sortbyTV', 'tvFilters', 'includeContent', 'useWeblinkUrl'] as $resourceParam) {
+    $resourceValue = $scriptProperties[$resourceParam] ?? null;
+    if (!empty($resourceValue) && !(is_string($resourceValue) && strtolower($resourceValue) === 'false')) {
+        $ignoredResourceParams[] = '&' . $resourceParam;
+    }
+    unset($scriptProperties[$resourceParam]);
+}
+if (!empty($ignoredResourceParams)) {
+    $message = '[pdoTools] pdoUsers: ' . implode(', ', $ignoredResourceParams)
+        . ' not supported for modUser and ignored.';
+    $modx->log(\MODX\Revolution\modX::LOG_LEVEL_WARN, $message);
+    $pdoFetch->addTime($message);
 }
 
 // Merge all properties and run!
