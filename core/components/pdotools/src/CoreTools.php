@@ -139,6 +139,182 @@ class CoreTools
     }
 
     /**
+     * Format a timestamp with a strftime-style format string.
+     *
+     * strftime() is deprecated since PHP 8.1, so the format is converted to
+     * an IntlDateFormatter (ICU) pattern when ext-intl is available, and to
+     * a date() format otherwise (month/weekday names are then always
+     * English). A format without any '%' token is treated as a ready
+     * date() format, so both '%H:%M' and 'H:i' keep working. Week tokens
+     * %U/%W map to the ISO week number as an approximation.
+     *
+     * @param string $format strftime-style format or plain date() format
+     * @param int|string|null $timestamp Unix timestamp or strtotime()-able date
+     * @param string|null $locale Intl locale, defaults to the intl default locale
+     * @return string
+     */
+    public static function formatDateTime($format, $timestamp, $locale = null)
+    {
+        $time = is_numeric($timestamp) ? (int)$timestamp : strtotime((string)$timestamp);
+        if ($time === false) {
+            return '';
+        }
+        $format = (string)$format;
+        if (strpos($format, '%') === false) {
+            return date($format, $time);
+        }
+
+        $placeholders = [];
+        if (class_exists('\IntlDateFormatter')) {
+            $pattern = self::convertStrftimeFormat($format, true, $placeholders);
+            $formatter = new \IntlDateFormatter(
+                $locale,
+                \IntlDateFormatter::NONE,
+                \IntlDateFormatter::NONE,
+                null,
+                null,
+                $pattern
+            );
+            $formatted = $formatter !== false ? $formatter->format($time) : false;
+            if ($formatted !== false) {
+                return self::replaceDatePlaceholders((string)$formatted, $placeholders, $time);
+            }
+        }
+
+        $dateFormat = self::convertStrftimeFormat($format, false, $placeholders);
+
+        return self::replaceDatePlaceholders(date($dateFormat, $time), $placeholders, $time);
+    }
+
+    /**
+     * Convert a strftime format to an ICU pattern ($icu) or a date() format.
+     * Tokens without a direct equivalent (%e/%k/%l space-padded fields, %j
+     * ordinal day, %s unix timestamp in ICU mode) become placeholders that
+     * replaceDatePlaceholders() substitutes after formatting.
+     *
+     * @param string $format
+     * @param bool $icu
+     * @param array<int, string> $placeholders
+     * @return string
+     */
+    protected static function convertStrftimeFormat($format, $icu, array &$placeholders)
+    {
+        $tokens = $icu
+            ? [
+                'Y' => 'yyyy', 'y' => 'yy', 'm' => 'MM', 'd' => 'dd',
+                'H' => 'HH', 'I' => 'hh', 'M' => 'mm', 'S' => 'ss',
+                'p' => 'a', 'B' => 'LLLL', 'b' => 'LLL', 'h' => 'LLL',
+                'A' => 'cccc', 'a' => 'ccc', 'j' => 'DDD',
+                'G' => 'RRRR', 'g' => 'RR', 'V' => 'ww', 'U' => 'ww', 'W' => 'ww',
+            ]
+            : [
+                'Y' => 'Y', 'y' => 'y', 'm' => 'm', 'd' => 'd',
+                'H' => 'H', 'I' => 'h', 'M' => 'i', 'S' => 's',
+                'p' => 'A', 'B' => 'F', 'b' => 'M', 'h' => 'M',
+                'A' => 'l', 'a' => 'D', 'G' => 'o', 'V' => 'W',
+                'U' => 'W', 'W' => 'W', 's' => 'U',
+            ];
+        // Tokens handled via placeholders after formatting.
+        $special = ['e' => 'day-space', 'k' => 'hour24-space', 'l' => 'hour12-space'];
+        if (!$icu) {
+            $special['j'] = 'ordinal';
+        } else {
+            $special['s'] = 'timestamp';
+        }
+        $dateTokens = 'dDjlNSwzWFmMntLoeyYyaABbgGhHisuvUocre';
+
+        $out = '';
+        $literal = '';
+        $flushLiteral = static function () use (&$out, &$literal, $icu, $dateTokens) {
+            if ($literal === '') {
+                return;
+            }
+            if ($icu) {
+                // ICU pattern letters must be quoted to stay literal.
+                $out .= preg_match('/[A-Za-z\']/', $literal)
+                    ? "'" . str_replace("'", "''", $literal) . "'"
+                    : $literal;
+            } else {
+                // date() interprets letters as format tokens: escape them.
+                $out .= strtr($literal, array_combine(
+                    str_split($dateTokens . '\\'),
+                    array_map(static fn($c) => '\\' . $c, str_split($dateTokens . '\\'))
+                ));
+            }
+            $literal = '';
+        };
+
+        $length = strlen($format);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $format[$i];
+            if ($char === '%' && $i + 1 < $length) {
+                $token = $format[$i + 1];
+                if ($token === '%') {
+                    $literal .= '%';
+                    $i++;
+                    continue;
+                }
+                if (isset($special[$token])) {
+                    $flushLiteral();
+                    $placeholders[] = $special[$token];
+                    $out .= chr(1 + count($placeholders) - 1);
+                    $i++;
+                    continue;
+                }
+                if (isset($tokens[$token])) {
+                    $flushLiteral();
+                    $out .= $tokens[$token];
+                    $i++;
+                    continue;
+                }
+                $literal .= '%' . $token;
+                $i++;
+                continue;
+            }
+            $literal .= $char;
+        }
+        $flushLiteral();
+
+        return $out;
+    }
+
+    /**
+     * Substitute placeholders produced by convertStrftimeFormat().
+     *
+     * @param string $formatted
+     * @param array<int, string> $placeholders
+     * @param int $time
+     * @return string
+     */
+    protected static function replaceDatePlaceholders($formatted, array $placeholders, $time)
+    {
+        foreach ($placeholders as $index => $kind) {
+            switch ($kind) {
+                case 'day-space':
+                    $value = str_pad(date('j', $time), 2, ' ', STR_PAD_LEFT);
+                    break;
+                case 'hour24-space':
+                    $value = str_pad(date('G', $time), 2, ' ', STR_PAD_LEFT);
+                    break;
+                case 'hour12-space':
+                    $value = str_pad(date('g', $time), 2, ' ', STR_PAD_LEFT);
+                    break;
+                case 'ordinal':
+                    $value = str_pad((string)((int)date('z', $time) + 1), 3, '0', STR_PAD_LEFT);
+                    break;
+                case 'timestamp':
+                    $value = (string)$time;
+                    break;
+                default:
+                    $value = '';
+            }
+            $formatted = str_replace(chr(1 + $index), $value, $formatted);
+        }
+
+        return $formatted;
+    }
+
+    /**
      * @return Fenom
      */
     public function getFenom()

@@ -47,6 +47,19 @@ class FenomCompileTest extends TestCase
         $this->assertSame('mychunk', $out);
     }
 
+    public function testFuzzydateFormatsOlderDateWithoutStrftime(): void
+    {
+        // Older-than-yesterday branch goes through the custom format;
+        // the lexicon today/yesterday branches are not taken here.
+        $ts = mktime(10, 30, 0, 12, 2, 2026);
+        $out = $this->fenom()->process(
+            ['name' => 'x', 'content' => "{\$t|fuzzydate:'%Y-%m-%d'}"],
+            ['t' => $ts]
+        );
+
+        $this->assertSame('2026-12-02', trim((string)$out));
+    }
+
     public function testTplBasenameStripsProviderPrefix(): void
     {
         // Template::load() semantics: basename drops the "provider:" prefix.
