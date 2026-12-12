@@ -112,6 +112,14 @@ namespace MODX\Revolution {
                 $this->logs[] = ['level' => $level, 'message' => $message];
             }
 
+            // Fixture simplification: the real modX delegates to PDO::quote()
+            // (also escapes backslashes/NUL depending on driver). Do not
+            // rely on this stub for security-sensitive quoting tests.
+            public function quote($string)
+            {
+                return "'" . str_replace("'", "''", (string)$string) . "'";
+            }
+
             public function setPlaceholder($key, $value)
             {
                 $this->placeholders[$key] = $value;
