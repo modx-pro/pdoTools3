@@ -242,7 +242,10 @@ if (!empty($setMeta)) {
     $canurl = $paginator->pdoTools->config('scheme') !== 'full'
         ? $paginator->getCanonicalUrl($url)
         : $url;
-    $modx->regClientStartupHTMLBlock('<link rel="canonical" href="' . $canurl . '"/>');
+
+    $canonicalUrl = $paginator->makePageLink($canurl, $data[$pageVarKey]);
+    $modx->regClientStartupHTMLBlock('<link rel="canonical" href="' . $canonicalUrl . '"/>');
+
     if ($data[$pageVarKey] > 1) {
         $prevUrl = $paginator->makePageLink($canurl, $data[$pageVarKey] - 1);
         $modx->regClientStartupHTMLBlock(
