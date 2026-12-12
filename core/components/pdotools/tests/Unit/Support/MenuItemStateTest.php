@@ -37,6 +37,78 @@ class MenuItemStateTest extends TestCase
         $this->assertSame(1, $state->placeholders()['hasChilds']);
     }
 
+    public function testOffsetFirstRowUsesFirstFlag(): void
+    {
+        // #56: with an offset the first rendered row has idx > 1;
+        // the explicit 'first' flag from MenuBuilder must win.
+        $state = MenuItemState::fromRow(
+            [
+                'id' => 7,
+                'idx' => 3,
+                'first' => true,
+                'last' => false,
+                'level' => 1,
+                'children' => 0,
+                'template' => 1,
+                'link_attributes' => '',
+            ],
+            ['hereId' => 0, 'firstClass' => 'first'],
+            false
+        );
+
+        $this->assertTrue($state->isFirst);
+        $this->assertStringContainsString('first', $state->classes());
+
+        $legacy = MenuItemState::fromRow(
+            [
+                'id' => 7,
+                'idx' => 3,
+                'level' => 1,
+                'children' => 0,
+                'template' => 1,
+                'link_attributes' => '',
+            ],
+            ['hereId' => 0],
+            false
+        );
+        $this->assertFalse($legacy->isFirst);
+
+        // An explicit first=false beats the legacy idx===1 fallback.
+        $notFirst = MenuItemState::fromRow(
+            [
+                'id' => 7,
+                'idx' => 1,
+                'first' => false,
+                'level' => 1,
+                'children' => 0,
+                'template' => 1,
+                'link_attributes' => '',
+            ],
+            ['hereId' => 0],
+            false
+        );
+        $this->assertFalse($notFirst->isFirst);
+
+        // Single-row list: both flags set, but classes give firstClass only.
+        $single = MenuItemState::fromRow(
+            [
+                'id' => 7,
+                'idx' => 3,
+                'first' => true,
+                'last' => true,
+                'level' => 1,
+                'children' => 0,
+                'template' => 1,
+                'link_attributes' => '',
+            ],
+            ['hereId' => 0, 'firstClass' => 'first', 'lastClass' => 'last'],
+            false
+        );
+        $this->assertTrue($single->isFirst);
+        $this->assertTrue($single->isLast);
+        $this->assertSame('first', $single->classes());
+    }
+
     public function testTplKeyPrefersTplHereWhenConfigured(): void
     {
         $config = ['hereId' => 5, 'tplHere' => '@INLINE here'];

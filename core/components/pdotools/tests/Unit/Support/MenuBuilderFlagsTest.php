@@ -82,6 +82,100 @@ class MenuBuilderFlagsTest extends TestCase
         $this->assertArrayNotHasKey('searchable', $modx->lastCriteria ?? []);
     }
 
+    public function testTemplateTreeWithOffsetMarksFirstAndLastRows(): void
+    {
+        // #56: with an offset (starting idx 3) the first rendered row
+        // is still first and the last rendered row is last.
+        $tools = new CapturingTools($this->modx, [
+            'firstClass' => 'first',
+            'lastClass' => 'last',
+            'tpl' => '@INLINE row',
+        ]);
+        $tools->idx = 3;
+        $menu = new MenuBuilderHarness($this->modx, $tools);
+
+        $menu->templateTree([
+            ['id' => 1, 'pagetitle' => 'A'],
+        ]);
+        $this->assertSame(1, $tools->lastChunkProperties['isFirst']);
+        $this->assertSame(1, $tools->lastChunkProperties['isLast']);
+        $this->assertStringContainsString('first', $tools->lastChunkProperties['classNames']);
+
+        $tools->idx = 3;
+        $menu->templateTree([
+            ['id' => 1, 'pagetitle' => 'A'],
+            ['id' => 2, 'pagetitle' => 'B'],
+            ['id' => 3, 'pagetitle' => 'C'],
+        ]);
+        $this->assertSame(5, $tools->lastChunkProperties['idx']);
+        $this->assertSame(1, $tools->lastChunkProperties['isLast']);
+        $this->assertSame(0, $tools->lastChunkProperties['isFirst']);
+    }
+
+    public function testTemplateTreeSkipsEmptyIdRowsInLastBoundary(): void
+    {
+        // #56 re-review: rows skipped for empty id must not inflate
+        // the last-idx boundary.
+        $tools = new CapturingTools($this->modx, [
+            'firstClass' => 'first',
+            'lastClass' => 'last',
+            'tpl' => '@INLINE row',
+        ]);
+        $tools->idx = 3;
+        $menu = new MenuBuilderHarness($this->modx, $tools);
+
+        $menu->templateTree([
+            ['id' => '', 'pagetitle' => 'Skip'],
+            ['id' => 1, 'pagetitle' => 'A'],
+            ['id' => 2, 'pagetitle' => 'B'],
+        ]);
+
+        $this->assertSame(4, $tools->lastChunkProperties['idx']);
+        $this->assertSame(1, $tools->lastChunkProperties['isLast']);
+    }
+
+    public function testTemplateBranchChildrenWithOffsetMarkFirstAndLast(): void
+    {
+        // #56 re-review: the children loop got the same startIdx
+        // treatment; children render before their parent chunk.
+        $tools = new class($this->modx, [
+            'showHidden' => 1,
+            'showUnpublished' => 1,
+            'firstClass' => 'first',
+            'lastClass' => 'last',
+            'tpl' => '@INLINE row',
+        ]) extends CapturingTools {
+            /** @var array<int, array<string, mixed>> */
+            public $allChunks = [];
+
+            public function getChunk($name = '', array $properties = [], $fastMode = false)
+            {
+                $this->allChunks[] = $properties;
+
+                return parent::getChunk($name, $properties, $fastMode);
+            }
+        };
+        $tools->idx = 3;
+        $menu = new MenuBuilderHarness($this->modx, $tools);
+
+        $menu->templateTree([
+            [
+                'id' => 10,
+                'pagetitle' => 'P',
+                'children' => [
+                    ['id' => 11, 'pagetitle' => 'C1'],
+                    ['id' => 12, 'pagetitle' => 'C2'],
+                ],
+            ],
+        ]);
+
+        $this->assertCount(3, $tools->allChunks);
+        $this->assertSame(3, $tools->allChunks[0]['idx']);
+        $this->assertSame(1, $tools->allChunks[0]['isFirst']);
+        $this->assertSame(4, $tools->allChunks[1]['idx']);
+        $this->assertSame(1, $tools->allChunks[1]['isLast']);
+    }
+
     public function testWebLinkParentKeepsHereClassWhenTargetIsNotCurrent(): void
     {
         // Current resource is child 12 of weblink row 10; the weblink target
