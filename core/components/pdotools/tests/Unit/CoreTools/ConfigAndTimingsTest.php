@@ -34,6 +34,38 @@ class ConfigAndTimingsTest extends TestCase
         $this->assertStringContainsString('unit step', $this->pdoTools->getTime());
     }
 
+    public function testDeprecatedAliasWarnsOncePerAlias(): void
+    {
+        // #49: warnDeprecatedAlias logs a WARN once per alias per
+        // request (repeated uses of the same alias stay silent).
+        // Unique alias names: the registry is static (per process), so
+        // CacheKeyTest may already have warmed the real alias names.
+        $this->modx->logs = [];
+        $this->pdoTools->warnDeprecatedAlias('cache_key_unit49', 'cacheKey', 'Unit');
+        $this->pdoTools->warnDeprecatedAlias('cache_key_unit49', 'cacheKey', 'Unit');
+        $this->pdoTools->warnDeprecatedAlias('tpl_unit49', 'chunks', 'Unit');
+
+        $filterWarnings = static function (array $logs): array {
+            return array_values(array_filter(
+                $logs,
+                static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_WARN
+                    && str_contains((string)($l['message'] ?? ''), 'deprecated alias')
+            ));
+        };
+        $warnings = $filterWarnings($this->modx->logs);
+        $this->assertCount(2, $warnings);
+        $joined = implode("\n", array_column($warnings, 'message'));
+        $this->assertStringContainsString('deprecated alias', $joined);
+        $this->assertStringContainsString('"cache_key_unit49" is a deprecated alias of "cacheKey"', $joined);
+        $this->assertStringContainsString('"tpl_unit49" is a deprecated alias of "chunks"', $joined);
+
+        // The registry is request-wide (static), not per instance:
+        // snippet calls create fresh Fetch instances via the factory.
+        $other = new \ModxPro\PdoTools\CoreTools($this->modx);
+        $other->warnDeprecatedAlias('cache_key_unit49', 'cacheKey', 'Unit');
+        $this->assertCount(2, $filterWarnings($this->modx->logs));
+    }
+
     public function testPrepareRowsDecodesJson(): void
     {
         $this->pdoTools->config(['decodeJSON' => true, 'includeTVs' => '']);

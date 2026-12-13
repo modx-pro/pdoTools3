@@ -28,12 +28,15 @@ if (empty($outputSeparator)) {
 // the final output below and the cache key, so the chunked and data
 // representations cached under one key never mix (an explicitly given
 // cacheKey gets the mode appended for the same reason).
+if (isset($return) && is_string($return) && strtolower($return) === 'tpl') {
+    $pdoFetch->warnDeprecatedAlias('tpl', 'chunks', 'pdoSitemap');
+}
 $return = isset($return) && is_string($return) && strtolower($return) === 'data' ? 'data' : 'chunks';
-if (!empty($scriptProperties['cache_key'])) {
-    // getCacheKey() prefers the undeclared cache_key alias over
-    // cacheKey; suffix it too or the representations would mix there.
-    $scriptProperties['cache_key'] .= '/' . $return;
-} elseif (empty($cacheKey)) {
+// #49: a user cache_key migrates into cacheKey via the shared helper
+// (cache_key wins when both are given, as getCacheKey() preferred it),
+// so the mode suffix below separates representations under one name.
+$pdoFetch->normalizeCacheKeyAlias($scriptProperties, 'pdoSitemap');
+if (empty($scriptProperties['cacheKey'])) {
     $cacheHashSource = $scriptProperties;
     $cacheHashSource['return'] = $return;
     $scriptProperties['cacheKey'] = 'sitemap/' . substr(md5(json_encode($cacheHashSource)), 0, 6);

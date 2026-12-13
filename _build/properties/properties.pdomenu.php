@@ -61,6 +61,10 @@ $tmp = [
         'type' => 'numberfield',
         'value' => 3600,
     ],
+    'cacheKey' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
     'cacheAnonymous' => [
         'type' => 'combo-boolean',
         'value' => false,

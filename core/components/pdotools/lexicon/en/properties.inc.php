@@ -15,7 +15,7 @@ $_lang['pdotools_prop_hideContainers'] = 'If set, will not show any Resources ma
 $_lang['pdotools_prop_idx'] = 'You can define the starting idx of the resources, which is a property that is incremented as each resource is rendered.';
 $_lang['pdotools_prop_includeContent'] = 'Indicates if the content of each resource should be returned in the results.';
 
-$_lang['pdotools_prop_includeTVs'] = 'An optional comma-delimited list of TemplateVar names to include.';
+$_lang['pdotools_prop_includeTVs'] = 'An optional comma-delimited list of TemplateVar names to include. The deprecated includeTVList alias is merged into this list when given.';
 $_lang['pdotools_prop_prepareTVs'] = 'Comma-separated list of TV names that need to be prepared. By default it is set to "1", so all TVs in "&includeTVs=``" will be prepared.';
 $_lang['pdotools_prop_processTVs'] = 'Comma-separated list of TV names that need to be processed. If you set it to "1" - all TVs in "&includeTVs=``" will be processed. By default it is empty.';
 $_lang['pdotools_prop_tvFilters'] = 'Delimited list of TemplateVar values to filter resources by. Supports two delimiters and two value search formats. The first delimiter || represents a logical OR and the primary grouping mechanism.  Within each group you can provide a comma-delimited list of values. These values can be either tied to a specific TemplateVar by name, e.g. myTV==value, or just the value, indicating you are searching for the value in any of the TemplateVars listed in &includeTVs (without &includeTVs this form is skipped). An example would be &tvFilters=`filter2==one,filter1==bar%||filter1==foo`. <br />NOTE: filtering by values uses a LIKE query and % is considered a wildcard. <br />ANOTHER NOTE: This only looks at the raw value set for specific Resource, i. e. there must be a value specifically set for the Resource and it is not evaluated.';
@@ -33,7 +33,7 @@ $_lang['pdotools_prop_resources'] = 'Comma-delimited list of ids to include in t
 $_lang['pdotools_prop_templates'] = 'Comma-delimited list of templates to filter the results. Prefix an id of template with a dash to exclude the resource with it from the result.';
 $_lang['pdotools_prop_from'] = 'Resource id from which breadcrumb is created. Usually it is root of site, e.g. "0".';
 $_lang['pdotools_prop_to'] = 'Resource id whose breadcrumb is created. By default it is id of the current resource.';
-$_lang['pdotools_prop_customParents'] = 'A comma-separated list of id\'s for custom breadcrumbs construction.';
+$_lang['pdotools_prop_customParents'] = 'A comma-separated list of id\'s for custom breadcrumbs construction. For pdoCrumbs list from the site root down (reversed internally); a plain &parents list is expected nearest-first.';
 $_lang['pdotools_prop_users'] = 'Comma-separated list of users for output. You can use the usernames and ids. If the value starts with a dash, this user is excluded from the query.';
 $_lang['pdotools_prop_groups'] = 'Comma-separated list of users groups. You can use the names and ids. If the value starts with a dash, so the user should not be in this group.';
 $_lang['pdotools_prop_roles'] = 'Comma-separated list of users roles. You can use the names and ids. If the value starts with a dash, then this role of user should not exist.';
@@ -64,7 +64,7 @@ $_lang['pdotools_prop_tpl'] = 'Name of a chunk serving as a resource template. I
 $_lang['pdotools_prop_tplFirst'] = 'Name of a chunk serving as resource template for the first resource.';
 $_lang['pdotools_prop_tplLast'] = 'Name of a chunk serving as resource template for the last resource.';
 $_lang['pdotools_prop_tplOdd'] = 'Name of a chunk serving as resource template for resources with an odd idx value (see idx property).';
-$_lang['pdotools_prop_tplWrapper'] = 'Name of a chunk serving as a wrapper template for the output. This does not work with toSeparatePlaceholders.';
+$_lang['pdotools_prop_tplWrapper'] = 'Name of a chunk serving as a wrapper template for the output. This does not work with toSeparatePlaceholders. In pdoCrumbs the value is also available as [[+crumbs]] (deprecated alias of [[+output]]).';
 $_lang['pdotools_prop_neighbors_tplWrapper'] = 'Name of a chunk serving as a wrapper template for the output. This does not work with toSeparatePlaceholders.';
 $_lang['pdotools_prop_tvPrefix'] = 'The prefix for TemplateVar properties.';
 $_lang['pdotools_prop_where'] = 'A JSON-style expression of criteria to build any additional where clauses from.';
@@ -97,11 +97,11 @@ $_lang['pdotools_prop_field_output'] = 'This string will be returned if the the 
 $_lang['pdotools_prop_cache'] = 'Caching the results of the snippet.';
 $_lang['pdotools_prop_cachePageKey'] = 'The name of the key cache.';
 $_lang['pdotools_prop_cacheTime'] = 'Time until the cache expires, in seconds.';
-$_lang['pdotools_prop_cacheKey'] = 'Cache key. Stored in "core/cache/default/yourkey"';
+$_lang['pdotools_prop_cacheKey'] = 'Cache key. Stored in "core/cache/default/yourkey". The "cache_key" spelling is a deprecated alias of cacheKey.';
 $_lang['pdotools_prop_cacheAnonymous'] = 'Enable caching only for unauthorized visitors.';
 $_lang['pdotools_prop_setTotal'] = 'Count all matching rows and set the totalVar placeholder.';
 $_lang['pdotools_prop_disableMS3'] = 'Disable MiniShop3 extra-categories conditions.';
-$_lang['pdotools_prop_return'] = 'Output format (available modes depend on the snippet): chunks, data, json, sql, ids or serialize.';
+$_lang['pdotools_prop_return'] = 'Output format (available modes depend on the snippet): chunks, data, json, sql, ids or serialize. The "tpl" spelling is a deprecated alias of "chunks".';
 $_lang['pdotools_prop_titleOfLinks'] = 'Field of the resource to use as the link title ([[+title]]). Empty means pagetitle.';
 $_lang['pdotools_prop_priorityTV'] = 'TV parameter whose value overrides the sitemap item priority.';
 $_lang['pdotools_prop_disableModernPagination'] = 'Disable the modern pagination layout (use the classic one).';
@@ -148,7 +148,7 @@ $_lang['pdotools_prop_parentClass'] = 'CSS class for menu items that are a conta
 $_lang['pdotools_prop_rowClass'] = 'CSS class denoting each output row.';
 $_lang['pdotools_prop_selfClass'] = 'CSS class for the current item.';
 
-$_lang['pdotools_prop_tplCategoryFolder'] = 'Name of the chunk containing the template for the outer most container; if not included, a string including "&lt;ul&gt;[[+wf.wrapper]]&lt;/ul&gt;" is assumed.';  // Why "+wf."? This is pdoMenu, not Wayfinder...  ;-)
+$_lang['pdotools_prop_tplCategoryFolder'] = 'Name of the chunk containing the template for the outer most container; if not included, a string including "&lt;ul&gt;[[+wf.wrapper]]&lt;/ul&gt;" is assumed. The misspelled tplCategoryFolders and the Wayfinder-style categoryFoldersTpl are also accepted as aliases (tplCategoryFolders is deprecated).';  // Why "+wf."? This is pdoMenu, not Wayfinder...  ;-)
 $_lang['pdotools_prop_tplHere'] = 'Name of the chunk containing the template for the current Resource if it is a container and has children. Remember the [[+wf.wrapper]] placeholder to output the children documents.';
 $_lang['pdotools_prop_tplInner'] = 'Name of the chunk containing the template for each submenu. If no innerTpl is specified the outerTpl is used in its place.';
 $_lang['pdotools_prop_tplInnerHere'] = 'Name of the chunk containing the template for the current Resource if it is in a subfolder.';

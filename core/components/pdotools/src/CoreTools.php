@@ -37,6 +37,8 @@ class CoreTools
     public $idx = 1;
     /** @var array $timings Array with query log */
     protected $timings = [];
+    /** @var array $warnOnceKeys Warn-once registry keys already warned about in this process (per request under FPM; snippet calls create fresh service instances, so instance state would not dedup across tags) */
+    protected static $warnOnceKeys = [];
     /** @var int $time Time of script start */
     protected $time;
     /** @var int $count Total number of results for chunks processing */
@@ -1565,7 +1567,7 @@ class CoreTools
      */
     public function getExactCache($key)
     {
-        return $this->readCache($key, $this->getCacheOptions(['cache_key' => $key]));
+        return $this->readCache($key, $this->getCacheOptions(['cacheKey' => $key]));
     }
 
 
@@ -1591,7 +1593,7 @@ class CoreTools
      */
     public function setExactCache($key, $data)
     {
-        return $this->writeCache($key, $data, $this->getCacheOptions(['cache_key' => $key]));
+        return $this->writeCache($key, $data, $this->getCacheOptions(['cacheKey' => $key]));
     }
 
 
@@ -1694,6 +1696,64 @@ class CoreTools
 
 
     /**
+     * Log a warning once per registry key per process (per request
+     * under FPM). Shared by warnDeprecatedAlias() and one-off warnings
+     * that are not alias-shaped (e.g. unknown Fetch return modes).
+     *
+     * @param string $key Deduplication key
+     * @param string $message Full message to log
+     */
+    protected function warnOnce($key, $message)
+    {
+        if (isset(static::$warnOnceKeys[$key])) {
+            return;
+        }
+        static::$warnOnceKeys[$key] = true;
+        $this->modx->log(modX::LOG_LEVEL_WARN, $message);
+        $this->addTime($message);
+    }
+
+
+    /**
+     * Warn once per alias per process (per request under FPM) that a
+     * deprecated parameter name was used (#49, pattern from the Fenom
+     * '!' modifier warning #134). The message also lands in the
+     * timings log shown by showLog.
+     *
+     * @param string $alias Deprecated name that was used
+     * @param string $canonical Canonical name to use instead
+     * @param string $context Optional place label for the message
+     */
+    public function warnDeprecatedAlias($alias, $canonical, $context = '')
+    {
+        $message = '[pdoTools] '
+            . ($context !== '' ? $context . ': ' : '')
+            . '"' . $alias . '" is a deprecated alias of "' . $canonical . '"; use "' . $canonical . '" instead';
+        $this->warnOnce($alias, $message);
+    }
+
+
+    /**
+     * Migrate a user-given deprecated cache_key option into the
+     * canonical cacheKey (#49): when both spellings are given,
+     * cache_key wins — exactly the precedence getCacheKey() applies —
+     * so existing cache slots do not move. Warns once.
+     *
+     * @param array $options Options array, modified in place
+     * @param string $context Warning message context
+     */
+    public function normalizeCacheKeyAlias(array &$options, $context = '')
+    {
+        if (empty($options['cache_key'])) {
+            return;
+        }
+        $this->warnDeprecatedAlias('cache_key', 'cacheKey', $context);
+        $options['cacheKey'] = $options['cache_key'];
+        unset($options['cache_key']);
+    }
+
+
+    /**
      * Returns key for cache of specified options
      *
      * @var mixed $options
@@ -1706,9 +1766,10 @@ class CoreTools
             $options = $this->config;
         }
 
-        if (!empty($options['cache_key'])) {
-            $key = $options['cache_key'];
-        } elseif (!empty($options['cacheKey'])) {
+        if (!empty($options['cache_key']) || !empty($options['cacheKey'])) {
+            // #49: cache_key remains accepted (and still wins) for BC,
+            // but cacheKey is the canonical spelling.
+            $this->normalizeCacheKeyAlias($options, 'Cache key');
             $key = $options['cacheKey'];
         } else {
             $key = !empty($this->modx->resource)
