@@ -542,6 +542,58 @@ class SmokeSnippetsTest extends ModxTestCase
         } finally {
             unset($_GET['page']);
         }
+
+        // #51: the default tplPages has no dead [[+pageCount]] segment.
+        $_GET['page'] = '2';
+        try {
+            $out = (string)$this->runPdoSnippet('pdoTitle', [
+                'id' => $this->childIds['A'],
+            ]);
+            $this->assertStringContainsString('page 2', $out);
+            $this->assertStringNotContainsString('[[+pageCount]]', $out);
+        } finally {
+            unset($_GET['page']);
+        }
+
+        // #51: an existing pageCount placeholder is passed through to
+        // a custom tplPages (e.g. pdoPage already ran in this request).
+        $_GET['page'] = '2';
+        $previousPageCount = self::$modx->getPlaceholder('pageCount');
+        self::$modx->setPlaceholder('pageCount', 7);
+        try {
+            $out = (string)$this->runPdoSnippet('pdoTitle', [
+                'id' => $this->childIds['A'],
+                'tplPages' => '@INLINE p[[+page]]/[[+pageCount]]',
+            ]);
+            $this->assertStringContainsString('p2/7', $out);
+        } finally {
+            unset($_GET['page']);
+            if ($previousPageCount === null) {
+                self::$modx->setPlaceholder('pageCount', null);
+            } else {
+                self::$modx->setPlaceholder('pageCount', $previousPageCount);
+            }
+        }
+
+        // #51: without a preset placeholder a custom [[+pageCount]] is
+        // left untouched (previous behavior preserved exactly).
+        $_GET['page'] = '2';
+        $previousPageCount = self::$modx->getPlaceholder('pageCount');
+        self::$modx->setPlaceholder('pageCount', null);
+        try {
+            $out = (string)$this->runPdoSnippet('pdoTitle', [
+                'id' => $this->childIds['A'],
+                'tplPages' => '@INLINE p[[+page]]/[[+pageCount]]',
+            ]);
+            $this->assertStringContainsString('p2/[[+pageCount]]', $out);
+        } finally {
+            unset($_GET['page']);
+            if ($previousPageCount === null) {
+                self::$modx->setPlaceholder('pageCount', null);
+            } else {
+                self::$modx->setPlaceholder('pageCount', $previousPageCount);
+            }
+        }
     }
 
     public function testSmokePdoSitemap(): void
