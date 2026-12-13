@@ -122,6 +122,72 @@ class SnippetPdoPageTest extends ModxTestCase
         }
     }
 
+    public function testLimitOnPageWinsOverLimitInAjaxInit(): void
+    {
+        // #15: limitOnPage is resolved before the Paginator snapshot,
+        // so the ajax init config (pageLimit and the [[+limit]]
+        // placeholder in ajaxTplMore) carries the effective page size,
+        // not the caller's &limit.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pdopage15_parent', 0, $template);
+        $children = [];
+        foreach (['A', 'B', 'C', 'D', 'E'] as $suffix) {
+            $children[] = $this->createResource(
+                'Port15Child' . $suffix,
+                (int)$parent->get('id'),
+                $template
+            );
+        }
+        self::$modx->cacheManager->clearCache();
+
+        $previousGet = $_GET;
+        $previousRequest = $_REQUEST;
+        $previousStartup = self::$modx->sjscripts;
+        $previousLoaded = self::$modx->loadedjscripts;
+        $previousJscripts = self::$modx->jscripts;
+
+        try {
+            $_GET = [];
+            $_REQUEST = [];
+            $this->resetStartupScripts();
+            // loadJsCss() registers the initialize block via
+            // regClientScript(..., plaintext), which lands in jscripts,
+            // not in the startup scripts reset above.
+            self::$modx->jscripts = [];
+            $out = (string)$this->runPdoSnippet('pdoPage', [
+                'element' => 'pdoResources',
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'limit' => 2,
+                'limitOnPage' => 5,
+                'ajaxMode' => 'button',
+                'ajaxTplMore' => '@INLINE <button data-limit="[[+limit]]">more</button>',
+                'page' => 1,
+                'sortby' => 'pagetitle',
+                'sortdir' => 'ASC',
+                'tpl' => '@INLINE [[+pagetitle]];',
+            ]);
+
+            // Effective page size 5: all five rows are on page 1.
+            $this->assertStringContainsString('Port15ChildE;', $out);
+            $startup = (string)self::$modx->getRegisteredClientScripts();
+            $this->assertStringContainsString('data-limit=\"5\"', $startup);
+            $this->assertStringNotContainsString('data-limit=\"2\"', $startup);
+            $this->assertStringContainsString('"pageLimit":5', $startup);
+        } finally {
+            $_GET = $previousGet;
+            $_REQUEST = $previousRequest;
+            self::$modx->sjscripts = $previousStartup;
+            self::$modx->loadedjscripts = $previousLoaded;
+            self::$modx->jscripts = $previousJscripts;
+            foreach (array_reverse($children) as $child) {
+                $child->remove();
+            }
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
     private function resetStartupScripts(): void
     {
         self::$modx->sjscripts = [];
