@@ -140,6 +140,28 @@ class AddSortMissingFieldTest extends TestCase
         $this->assertSame('modUserProfile.custom', $sorts[0]['column']);
     }
 
+    public function testFqcnPrefixedMissingFieldFallsBackToPk(): void
+    {
+        $sorts = $this->capturedSorts([
+            'class' => modUser::class,
+            'sortby' => 'MODX\\Revolution\\modUser.publishedon',
+            'sortdir' => 'ASC',
+        ]);
+
+        $this->assertSame('modUser.id', $sorts[0]['column']);
+    }
+
+    public function testFqcnPrefixedValidFieldPassesThrough(): void
+    {
+        $sorts = $this->capturedSorts([
+            'class' => modUser::class,
+            'sortby' => 'MODX\\Revolution\\modUser.username',
+            'sortdir' => 'ASC',
+        ]);
+
+        $this->assertSame('MODX\\Revolution\\modUser.username', $sorts[0]['column']);
+    }
+
     public function testArithmeticExpressionPassesThrough(): void
     {
         $sorts = $this->capturedSorts([
