@@ -48,6 +48,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.
 - [pdoFetch] `parents_out` now excludes products linked to excluded extra categories. When include and exclude are combined, exclusion wins.
+- [pdoFetch] `&setTotal`: total is now counted with a derived-table `SELECT COUNT(*)` instead of the deprecated `SQL_CALC_FOUND_ROWS` / `FOUND_ROWS()` (removed in MySQL 8.4). GROUP BY/HAVING/DISTINCT semantics without LIMIT are preserved. Select expressions the column normalizer cannot map (executable comments `/*!...*/`/`/*M!...*/`, missing statement metadata, unmatched aliases) make the total unavailable with a log line instead of falling back to the removed API, which a plain `FOUND_ROWS()` used to count anyway.
 
 ## [3.1.1-pl] - 2026-12-07
 
