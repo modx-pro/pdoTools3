@@ -22,9 +22,13 @@ if ($object->xpdo) {
                 'key' => 'modParser.class',
             ], '', true, true);
             $tmp->save();
+            break;
 
         case xPDOTransport::ACTION_UNINSTALL:
-            if ($tmp = $modx->getObject(modSystemSetting::class, ['key' => 'modParser.class', 'value' => '\MODX\Revolution\Parser'])) {
+            // #53: remove the setting only when it holds the parser class
+            // this package installed above (the guard previously matched
+            // the stock MODX parser value — the exact opposite of "own").
+            if ($tmp = $modx->getObject(modSystemSetting::class, ['key' => 'modParser.class', 'value' => '\ModxPro\PdoTools\Parsing\Parser'])) {
                 $tmp->remove();
             }
     }
