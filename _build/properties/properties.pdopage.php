@@ -63,9 +63,13 @@ $tmp = [
         'value' => '',
     ],
 
+    // TODO(#30): the legacy page-item/page-link/active/disabled classes in the
+    // default tplPage* templates below are deprecated since 3.1.2 (kept
+    // alongside the BEM pagination__* classes for existing CSS). Remove them
+    // (keep pagination__item/pagination__link only) in the next major release.
     'tplPage' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item"><a class="page-link" href="[[+href]]">[[+pageNo]]</a></li>',
+        'value' => '@INLINE <li class="page-item pagination__item"><a class="page-link pagination__link" href="[[+href]]">[[+pageNo]]</a></li>',
     ],
     'tplPageWrapper' => [
         'type' => 'textfield',
@@ -73,44 +77,44 @@ $tmp = [
     ],
     'tplPageActive' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item active"><a class="page-link" href="[[+href]]">[[+pageNo]]</a></li>',
+        'value' => '@INLINE <li class="page-item active pagination__item pagination__item_active"><a class="page-link pagination__link" href="[[+href]]">[[+pageNo]]</a></li>',
     ],
     'tplPageFirst' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item"><a class="page-link" href="[[+href]]">[[%pdopage_first]]</a></li>',
+        'value' => '@INLINE <li class="page-item pagination__item"><a class="page-link pagination__link" href="[[+href]]">[[%pdopage_first]]</a></li>',
     ],
     'tplPageLast' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item"><a class="page-link" href="[[+href]]">[[%pdopage_last]]</a></li>',
+        'value' => '@INLINE <li class="page-item pagination__item"><a class="page-link pagination__link" href="[[+href]]">[[%pdopage_last]]</a></li>',
     ],
     'tplPagePrev' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item"><a class="page-link" href="[[+href]]">&laquo;</a></li>',
+        'value' => '@INLINE <li class="page-item pagination__item"><a class="page-link pagination__link" href="[[+href]]">&laquo;</a></li>',
     ],
     'tplPageNext' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item"><a class="page-link" href="[[+href]]">&raquo;</a></li>',
+        'value' => '@INLINE <li class="page-item pagination__item"><a class="page-link pagination__link" href="[[+href]]">&raquo;</a></li>',
     ],
     'tplPageSkip' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item disabled"><span class="page-link">...</span></li>',
+        'value' => '@INLINE <li class="page-item disabled pagination__item pagination__item_disabled"><span class="page-link pagination__link">...</span></li>',
     ],
 
     'tplPageFirstEmpty' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item disabled"><span class="page-link">[[%pdopage_first]]</span></li>',
+        'value' => '@INLINE <li class="page-item disabled pagination__item pagination__item_disabled"><span class="page-link pagination__link">[[%pdopage_first]]</span></li>',
     ],
     'tplPageLastEmpty' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item disabled"><span class="page-link">[[%pdopage_last]]</span></li>',
+        'value' => '@INLINE <li class="page-item disabled pagination__item pagination__item_disabled"><span class="page-link pagination__link">[[%pdopage_last]]</span></li>',
     ],
     'tplPagePrevEmpty' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item disabled"><span class="page-link">&laquo;</span></li>',
+        'value' => '@INLINE <li class="page-item disabled pagination__item pagination__item_disabled"><span class="page-link pagination__link">&laquo;</span></li>',
     ],
     'tplPageNextEmpty' => [
         'type' => 'textfield',
-        'value' => '@INLINE <li class="page-item disabled"><span class="page-link" >&raquo;</span></li>',
+        'value' => '@INLINE <li class="page-item disabled pagination__item pagination__item_disabled"><span class="page-link pagination__link">&raquo;</span></li>',
     ],
 
     'cache' => [

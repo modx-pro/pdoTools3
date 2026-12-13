@@ -115,17 +115,17 @@ $_lang['pdotools_prop_pageVarKey'] = 'Имя переменной для пои�
 $_lang['pdotools_prop_pageLinkScheme'] = 'Схема генерации ссылки на страницу. Можно использовать плейсхолдеры [[+pageVarKey]] и [[+page]]';
 $_lang['pdotools_prop_plPrefix'] = 'Префикс для выставляемых плейсхолдеров, по умолчанию "wf.".';
 
-$_lang['pdotools_prop_tplPage'] = 'Чанк оформления обычной ссылки на страницу.';
-$_lang['pdotools_prop_tplPageActive'] = 'Чанк оформления ссылки на текущую страницу.';
-$_lang['pdotools_prop_tplPageFirst'] = 'Чанк оформления ссылки на первую страницу.';
-$_lang['pdotools_prop_tplPagePrev'] = 'Чанк оформления ссылки на предыдущую страницу.';
-$_lang['pdotools_prop_tplPageLast'] = 'Чанк оформления ссылки на последнюю страницу.';
-$_lang['pdotools_prop_tplPageNext'] = 'Чанк оформления ссылки на следующую страницу.';
-$_lang['pdotools_prop_tplPageFirstEmpty'] = 'Чанк, выводящийся при отсутствии ссылки на первую страницу.';
-$_lang['pdotools_prop_tplPagePrevEmpty'] = 'Чанк, выводящийся при отсутствии ссылки на предыдущую страницу.';
-$_lang['pdotools_prop_tplPageLastEmpty'] = 'Чанк, выводящийся при отсутствии ссылки на последнюю страницу.';
-$_lang['pdotools_prop_tplPageNextEmpty'] = 'Чанк, выводящийся при отсутствии ссылки на следующую страницу.';
-$_lang['pdotools_prop_tplPageSkip'] = 'Чанк оформления пропущенных страниц при продвинутом режиме отображения (&pageLimit >= 7).';
+$_lang['pdotools_prop_tplPage'] = 'Чанк оформления обычной ссылки на страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPageActive'] = 'Чанк оформления ссылки на текущую страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPageFirst'] = 'Чанк оформления ссылки на первую страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPagePrev'] = 'Чанк оформления ссылки на предыдущую страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPageLast'] = 'Чанк оформления ссылки на последнюю страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPageNext'] = 'Чанк оформления ссылки на следующую страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPageFirstEmpty'] = 'Чанк, выводящийся при отсутствии ссылки на первую страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPagePrevEmpty'] = 'Чанк, выводящийся при отсутствии ссылки на предыдущую страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPageLastEmpty'] = 'Чанк, выводящийся при отсутствии ссылки на последнюю страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPageNextEmpty'] = 'Чанк, выводящийся при отсутствии ссылки на следующую страницу. Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
+$_lang['pdotools_prop_tplPageSkip'] = 'Чанк оформления пропущенных страниц при продвинутом режиме отображения (&pageLimit >= 7). Устаревшие классы page-item/page-link deprecated и будут удалены в следующем мажорном релизе.';
 $_lang['pdotools_prop_tplPageWrapper'] = 'Чанк оформления всего блока пагинации, содержит плейсхолдеры страниц.';
 
 $_lang['pdotools_prop_previewUnpublished'] = 'Включить показ неопубликованных документов, если у пользователя есть на это разрешение.';

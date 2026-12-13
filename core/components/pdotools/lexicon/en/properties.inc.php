@@ -115,17 +115,17 @@ $_lang['pdotools_prop_pageVarKey'] = 'The Name of the variable to search for the
 $_lang['pdotools_prop_pageLinkScheme'] = 'Scheme of generation link to page. You can use placeholders [[+pageVarKey]] and [[+page]]';
 $_lang['pdotools_prop_plPrefix'] = 'Prefix for output placeholders, by default is "wf.".';
 
-$_lang['pdotools_prop_tplPage'] = 'Chunk of registration of the normal link to the page.';
-$_lang['pdotools_prop_tplPageActive'] = 'Chunk of the link to the current page.';
-$_lang['pdotools_prop_tplPageFirst'] = 'Chunk of the link to the first page.';
-$_lang['pdotools_prop_tplPagePrev'] = 'Chunk of the link to the previous page.';
-$_lang['pdotools_prop_tplPageLast'] = 'Chunk of the link to the last page.';
-$_lang['pdotools_prop_tplPageNext'] = 'Chunk of the link to the next page.';
-$_lang['pdotools_prop_tplPageFirstEmpty'] = 'Chunk output if no link to the first page.';
-$_lang['pdotools_prop_tplPagePrevEmpty'] = 'Chunk output if no link to the previous page.';
-$_lang['pdotools_prop_tplPageLastEmpty'] = 'Chunk output if no link to the last page.';
-$_lang['pdotools_prop_tplPageNextEmpty'] = 'Chunk output if no link to the next page.';
-$_lang['pdotools_prop_tplPageSkip'] = 'Chunk clearance missing pages in advanced mode, the display (&pageLimit >= 7).';
+$_lang['pdotools_prop_tplPage'] = 'Chunk of registration of the normal link to the page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPageActive'] = 'Chunk of the link to the current page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPageFirst'] = 'Chunk of the link to the first page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPagePrev'] = 'Chunk of the link to the previous page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPageLast'] = 'Chunk of the link to the last page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPageNext'] = 'Chunk of the link to the next page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPageFirstEmpty'] = 'Chunk output if no link to the first page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPagePrevEmpty'] = 'Chunk output if no link to the previous page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPageLastEmpty'] = 'Chunk output if no link to the last page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPageNextEmpty'] = 'Chunk output if no link to the next page. The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
+$_lang['pdotools_prop_tplPageSkip'] = 'Chunk clearance missing pages in advanced mode, the display (&pageLimit >= 7). The legacy page-item/page-link classes are deprecated and will be removed in the next major release.';
 $_lang['pdotools_prop_tplPageWrapper'] = 'Chunk of the decoration of the block pagination, as you could see placeholders contains pages.';
 
 $_lang['pdotools_prop_previewUnpublished'] = 'Optional. If set to Yes, if you are logged into the mgr and have the view_unpublished permission, it will allow previewing of unpublished resources in your menus in the front-end.';

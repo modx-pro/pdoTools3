@@ -188,6 +188,101 @@ class SnippetPdoPageTest extends ModxTestCase
         }
     }
 
+    public function testPaginationCarriesBemClassesAlongsideLegacy(): void
+    {
+        // #30: default templates emit BEM classes next to the legacy
+        // Bootstrap ones (additive, legacy kept for existing CSS).
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pdopage30_parent', 0, $template);
+        $children = [];
+        foreach (range('A', 'L') as $suffix) {
+            $children[] = $this->createResource(
+                'Port30Child' . $suffix,
+                (int)$parent->get('id'),
+                $template
+            );
+        }
+        self::$modx->cacheManager->clearCache();
+
+        $previousGet = $_GET;
+        $previousRequest = $_REQUEST;
+        $previousStartup = self::$modx->sjscripts;
+        $previousLoaded = self::$modx->loadedjscripts;
+
+        $base = [
+            'element' => 'pdoResources',
+            'parents' => $parent->get('id'),
+            'depth' => 0,
+            'sortby' => 'pagetitle',
+            'sortdir' => 'ASC',
+            'tpl' => '@INLINE [[+pagetitle]];',
+        ];
+
+        try {
+            $_GET = [];
+            $_REQUEST = [];
+
+            // Classic pagination, page 2: active item carries both the
+            // legacy marks and the BEM element/modifier.
+            $this->runPdoSnippet('pdoPage', $base + ['limit' => 2, 'page' => 2]);
+            $nav = (string)self::$modx->getPlaceholder('page.nav');
+            $this->assertStringContainsString('page-item pagination__item', $nav);
+            $this->assertStringContainsString(
+                'page-item active pagination__item pagination__item_active',
+                $nav
+            );
+            $this->assertStringContainsString('page-link pagination__link', $nav);
+
+            // Page 1: first/prev are disabled with the BEM modifier.
+            $this->runPdoSnippet('pdoPage', $base + ['limit' => 2, 'page' => 1]);
+            $nav = (string)self::$modx->getPlaceholder('page.nav');
+            $this->assertStringContainsString(
+                'page-item disabled pagination__item pagination__item_disabled',
+                $nav
+            );
+
+            // Modern pagination (pageLimit >= 7): the skip item is a
+            // disabled BEM item as well.
+            $this->runPdoSnippet('pdoPage', $base + [
+                'limit' => 1,
+                'page' => 6,
+                'pageLimit' => 10,
+            ]);
+            $nav = (string)self::$modx->getPlaceholder('page.nav');
+            $this->assertStringContainsString(
+                'page-item disabled pagination__item pagination__item_disabled',
+                $nav
+            );
+            $this->assertStringContainsString(
+                'page-item active pagination__item pagination__item_active',
+                $nav
+            );
+
+            // Last page: next/last fall back to the Empty templates
+            // (the stray space in tplPageNextEmpty is fixed too), and
+            // the wrapper markup is unchanged.
+            $this->runPdoSnippet('pdoPage', $base + ['limit' => 2, 'page' => 6]);
+            $nav = (string)self::$modx->getPlaceholder('page.nav');
+            $this->assertStringContainsString('<ul class="pagination">', $nav);
+            $this->assertStringContainsString(
+                'page-item disabled pagination__item pagination__item_disabled',
+                $nav
+            );
+            $this->assertStringNotContainsString('class="page-link" >', $nav);
+            $this->assertStringNotContainsString('class="page-link pagination__link" >', $nav);
+        } finally {
+            $_GET = $previousGet;
+            $_REQUEST = $previousRequest;
+            self::$modx->sjscripts = $previousStartup;
+            self::$modx->loadedjscripts = $previousLoaded;
+            foreach (array_reverse($children) as $child) {
+                $child->remove();
+            }
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
     private function resetStartupScripts(): void
     {
         self::$modx->sjscripts = [];
