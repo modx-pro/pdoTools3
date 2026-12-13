@@ -685,7 +685,41 @@ class Fenom extends \Fenom
             return $output;
         };
 
-        $this->_modifiers['snippet'] = function ($name, $params = []) use ($pdo) {
+        // #134: a leading '!' in a Fenom modifier name mimics the
+        // uncacheable MODX tag syntax, but deferred execution is
+        // impossible inside a Fenom render — warn instead of letting
+        // the template author rely on a guarantee that does not exist.
+        // Internal runSnippet('!...') calls bypass these modifiers.
+        // Detection mirrors _loadElement(): surrounding whitespace and
+        // an optional binding prefix (@SNIPPET/@CHUNK ...) are ignored.
+        // Each distinct name warns once per request (loop renders of
+        // the same call must not flood the log).
+        $warnedBang = [];
+        $warnBangPrefix = static function ($name, $modifier) use ($modx, $pdo, &$warnedBang): void {
+            if (!is_string($name)) {
+                return;
+            }
+            $check = trim($name);
+            $check = preg_replace('/^@\w+\s*:?\s*/', '', $check) ?? $check;
+            if (strpos($check, '!') !== 0) {
+                return;
+            }
+            $key = $modifier . ':' . $check;
+            if (isset($warnedBang[$key])) {
+                return;
+            }
+            $warnedBang[$key] = true;
+            $cleanName = str_replace(["\r", "\n"], ' ', $check);
+            $hint = $modifier === 'chunk'
+                ? 'use an uncacheable [[!$chunk]] tag outside Fenom, or an uncacheable resource'
+                : 'use an uncacheable [[!...]] tag or an uncacheable resource instead';
+            $message = "[pdoTools] Fenom modifier '{$modifier}': leading '!' in '{$cleanName}' does not make the call uncacheable in Fenom (the template runs inline and its output is cached with the resource); {$hint}.";
+            $modx->log(modX::LOG_LEVEL_WARN, $message);
+            $pdo->addTime($message);
+        };
+
+        $this->_modifiers['snippet'] = function ($name, $params = []) use ($pdo, $warnBangPrefix) {
+            $warnBangPrefix($name, 'snippet');
             $pdo->debugParserModifier($name, 'snippet', $params);
             $result = $pdo->runSnippet($name, $params);
             $pdo->debugParserModifier($name, 'snippet', $params);
@@ -693,7 +727,8 @@ class Fenom extends \Fenom
             return $result;
         };
 
-        $this->_modifiers['chunk'] = function ($name, $params = []) use ($pdo) {
+        $this->_modifiers['chunk'] = function ($name, $params = []) use ($pdo, $warnBangPrefix) {
+            $warnBangPrefix($name, 'chunk');
             $pdo->debugParserModifier($name, 'chunk', $params);
             $result = $pdo->getChunk($name, $params);
             $pdo->debugParserModifier($name, 'chunk', $params);
