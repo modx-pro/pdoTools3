@@ -62,6 +62,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#58] [pdoMenu] The `[[+classes]]` placeholder at the `tplOuter`/`tplInner` wrappers now follows the same rule as rows: an empty wrapper class yields an empty string instead of `class=""` in the markup (the default outer template rendered `<ul class="">`). All three assembly sites share one `classAttribute()` helper.
 
+- [#60] [pdoCrumbs] The `tplMax` ellipsis threshold now compares the number of crumbs actually output instead of the fetch `idx` counter: with the 1-based post-increment counter (which also counted a current row hidden by an empty `showCurrent`) it fired already at `&limit - 1` displayed crumbs. It now fires exactly when the rendered chain is longer than `&limit`, as the property description states.
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.

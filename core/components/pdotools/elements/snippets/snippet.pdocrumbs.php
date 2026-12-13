@@ -191,12 +191,12 @@ $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
 $rows = $pdoFetch->run();
 
 $output = [];
+$prepared = [];
 if (!empty($rows) && is_array($rows)) {
     if (strtolower($direction) == 'ltr') {
         $rows = array_reverse($rows);
     }
 
-    $prepared = [];
     foreach ($rows as $row) {
         if (!empty($useWeblinkUrl) && $row['class_key'] === modWebLink::class) {
             $row['link'] = is_numeric(trim($row['content'], '[]~ '))
@@ -284,7 +284,11 @@ if (!empty($toSeparatePlaceholders)) {
     $modx->setPlaceholders($output, $toSeparatePlaceholders);
 } else {
     $output = implode($outputSeparator, $output);
-    if ($pdoFetch->idx >= $limit && !empty($tplMax) && !empty($output)) {
+    // #60: threshold by the number of crumbs actually output, not by
+    // the fetch idx counter (1-based post-increment over fetched rows,
+    // including a current row hidden by an empty showCurrent) — the
+    // old comparison fired already at &limit - 1 displayed crumbs.
+    if (count($prepared) > (int)$limit && !empty($tplMax) && !empty($output)) {
         $output = ($direction == 'ltr')
             ? $pdoFetch->getChunk($tplMax, [], $fastMode) . $output
             : $output . $pdoFetch->getChunk($tplMax, [], $fastMode);
