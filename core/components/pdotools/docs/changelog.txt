@@ -58,6 +58,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#53] [resolver] `resolve.parser.php` no longer falls through from install/upgrade into the uninstall branch: a `break` now follows the setting save, mirroring `resolve.cache.php` (previously only the uninstall branch's value-match guard kept the just-installed setting alive by accident). The parser resolver remains commented out of the package build, unchanged — so this has no shipped runtime effect until it is enabled; the uninstall guard value is also corrected to the parser class the install branch sets (it previously matched the stock MODX parser value, i.e. the opposite of "own"), so a future uninstall removes the setting this package installed.
 
+- [#57] [pdoMenu] `&countChildren` now counts descendants at any nesting depth: the count passes an explicit unbounded depth to `modX::getChildIds()` instead of silently inheriting the core default of 10, which undercounted trees deeper than 10 levels. The property description now says the count is exact at any depth The per-row count itself is unchanged (one `getCount` per rendered container row; leaves stay free), and the unbounded walk assumes a valid tree — a parent cycle in the DB can loop any tree walk, this one included.
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.

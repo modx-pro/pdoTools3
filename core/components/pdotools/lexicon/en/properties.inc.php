@@ -162,7 +162,7 @@ $_lang['pdotools_prop_tplStart'] = 'Name of the chunk containing the template fo
 $_lang['pdotools_prop_ultimate'] = 'Parameters &top and &topLevel works as in snippet UltimateParent. Without &top/&topLevel, selects the topmost ancestor.';
 $_lang['pdotools_prop_loop'] = 'Loop the links. If there no link to the next page, make the link to the first page and vice versa';
 
-$_lang['pdotools_prop_countChildren'] = 'Display the exact number of active descendants of the document in placeholder [[+children]].';
+$_lang['pdotools_prop_countChildren'] = 'Display the exact number of active descendants of the document at any nesting depth in placeholder [[+children]].';
 
 $_lang['pdotools_prop_ajax'] = 'Enable support of ajax requests.';
 $_lang['pdotools_prop_ajaxMode'] = 'Ajax pagination out of the box. Available in 3 modes: "default", "button" and "scroll".';

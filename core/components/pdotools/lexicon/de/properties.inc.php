@@ -162,7 +162,7 @@ $_lang['pdotools_prop_tplStart'] = 'Name des Chunks, der das Template für das S
 $_lang['pdotools_prop_ultimate'] = 'Die Parameter &top und &topLevel funktionieren wie im Snippet UltimateParent. Ohne &top/&topLevel wird der oberste Vorfahre gewählt.';
 $_lang['pdotools_prop_loop'] = 'Links als Schleife: Wenn es keinen Link zur nächsten Seite gibt, den Link zur ersten Seite anzeigen und umgekehrt.';
 
-$_lang['pdotools_prop_countChildren'] = 'Die genaue Anzahl der aktiven Nachkommen des Dokumentes im Platzhalter [[+children]] zur Verfügung stellen.';
+$_lang['pdotools_prop_countChildren'] = 'Die genaue Anzahl der aktiven Nachkommen des Dokumentes in beliebiger Verschachtelungstiefe im Platzhalter [[+children]] zur Verfügung stellen.';
 
 $_lang['pdotools_prop_ajax'] = 'Unterstützung für Ajax-Requests aktivieren.';
 $_lang['pdotools_prop_ajaxMode'] = 'Ajax-Paginierung "out of the box". Verfügbar in 3 Modi: "Default" (Standard), "Scroll" und "Button".';
