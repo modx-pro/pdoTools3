@@ -8,6 +8,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - [Fenom] Added a `{cache 'name' lifetime=N}…{/cache}` block that memoizes the rendered block output in the MODX cache (port of pdoTools PR #357 with its review remarks applied: no `options` parameter, miss checked via `=== false || === null`, plain string-literal names only). Note the cached fragment is the Fenom-stage output: MODX `[[+…]]` placeholders inside are still substituted per request after the cache stage. The cache key is a single global MODX cache key and `lifetime=0` (the default) never expires — fragments depending on the current user or context must not be cached under a shared name.
+- [pdoFetch] Added `supportsCategoryMemberExists()` so component adapters can tell whether the core handles extra-category membership itself (see the capability docblock for the exact gates).
 
 ### Fixed
 
@@ -42,6 +43,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - [#128] [pdoPage] The `&setMeta` canonical/prev/next `<link>` tags were emitted self-closed (`"/>`); the trailing slash on a void element is a W3C validator warning. The tags are now emitted plain (`">`), which is the correct form for HTML output (XHTML-as-XML documents would need the slash back).
 - [pdoPage] The `&setMeta` canonical link now points at the current page (`makePageLink`), so paginated pages get a self-referencing canonical instead of always the first-page URL; page 1 keeps the plain base URL. Like the prev/next links, the canonical keeps the remaining GET parameters (except the resource id and the page variable) — consciously, so filtered/paginated variants canonicalize to themselves. The current page is read with a `?? $page` fallback.
 - [#74] [pdoField] A TV whose name contains uppercase letters could not be read: the snippet lowercased `&field` (and `&default`) before passing it to `includeTVs`, so the lookup missed entirely on binary collations (case-insensitive collations masked it). The original case is now preserved for TV lookup (exact spelling required on binary collations, as with any direct DB lookup), while resource-column comparison stays case-insensitive and non-ASCII names fold correctly.
+
+### Changed
+
+- [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.
+- [pdoFetch] `parents_out` now excludes products linked to excluded extra categories. When include and exclude are combined, exclusion wins.
 
 ## [3.1.1-pl] - 2026-12-07
 

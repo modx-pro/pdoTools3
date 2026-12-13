@@ -21,6 +21,8 @@ class Fetch extends CoreTools
     protected $pk;
     /** @var array $ancestry Array with ancestors of class */
     protected $ancestry = [];
+    /** @var string|null Memoized categoryMemberTable() result */
+    protected $categoryMemberTableCache;
     /** @var xPDOQuery $query */
     protected $query;
     /** @var array $aliases Array with aliases of classes */
@@ -34,6 +36,7 @@ class Fetch extends CoreTools
      */
     public function setConfig(array $config = [], $clean_timings = true)
     {
+        $this->categoryMemberTableCache = null;
         $config += [
             'class' => modResource::class,
             'limit' => 10,
@@ -893,6 +896,107 @@ class Fetch extends CoreTools
 
 
     /**
+     * Whether category membership can be delegated to core EXISTS predicates.
+     *
+     * Applies the same gates as the EXISTS branch in
+     * additionalConditions(): modResource ancestry, conditions not
+     * disabled, a MiniShop3 product class with MS3 enabled and a
+     * usable member table, and no parent conditions already present
+     * in $where (those suppress the core parents processing, so an
+     * adapter must keep its own category scope in that case).
+     *
+     * @param array $where Current conditions
+     * @return bool
+     */
+    public function supportsCategoryMemberExists($where = [])
+    {
+        if (!empty($this->config['disableConditions'])
+            || !in_array(modResource::class, $this->ancestry, true)
+            || $this->categoryMemberTable() === ''
+        ) {
+            return false;
+        }
+
+        return !$this->hasCategoryMemberParentCondition($where);
+    }
+
+
+    /**
+     * Member table for the SQL EXISTS path, or '' when the path does
+     * not apply (non-product class, MS3 disabled, missing/invalid table).
+     * The result is memoized: adapters typically probe the capability
+     * and the query build then reuses the same lookup. An invalid
+     * table name on a product class is noted in the timings once,
+     * at first computation, whichever path asks first.
+     *
+     * @return string
+     */
+    protected function categoryMemberTable()
+    {
+        if ($this->categoryMemberTableCache !== null) {
+            return $this->categoryMemberTableCache;
+        }
+        $class = $this->config['class'] ?? '';
+        if (!is_string($class) || $class === '' || !empty($this->config['disableMS3'])) {
+            return $this->categoryMemberTableCache = '';
+        }
+        $resourceMap = $this->modx->classMap[modResource::class] ?? [];
+        $isProduct = (is_a($class, 'msProduct', true) || is_a($class, 'MiniShop3\\Model\\msProduct', true))
+            && in_array('MiniShop3\\Model\\msCategory', $resourceMap, true);
+        if (!$isProduct) {
+            return $this->categoryMemberTableCache = '';
+        }
+        $table = $this->modx->getTableName('MiniShop3\\Model\\msCategoryMember');
+        if (!is_string($table) || !preg_match('/^(?:[A-Za-z0-9_]+|`[^`]+`)$/', $table)) {
+            $this->addTime('MiniShop3 member table <b>' . (is_string($table) ? $table : gettype($table)) . '</b> is not a plain identifier, category membership falls back to xPDO conditions');
+
+            return $this->categoryMemberTableCache = '';
+        }
+
+        return $this->categoryMemberTableCache = $table;
+    }
+
+
+    /**
+     * Existing parent conditions disable core parents processing in additionalConditions().
+     *
+     * This detector intentionally mirrors the suppression check there
+     * (key starts with the field name or contains "alias.parent";
+     * raw fragments containing the alias and the word parent), and
+     * recurses into nested arrays where the core only looks one
+     * level deep — conservative on purpose: a false positive only
+     * makes the adapter keep its own scope.
+     *
+     * @param array $where
+     * @return bool
+     */
+    protected function hasCategoryMemberParentCondition($where)
+    {
+        $alias = $this->modx->getAlias($this->config['class'] ?? '');
+        foreach ((array)$where as $key => $value) {
+            if (is_string($key)) {
+                // xPDO operator prefixes (OR:/AND:/AND NOT:) without an
+                // alias are not seen by the core suppression check, but
+                // they are still live parent conditions — strip the
+                // prefix and apply the same checks as the core.
+                $bare = (string)preg_replace('/^(?:OR|AND)(?: NOT)?\s*:\s*/i', '', $key);
+                if (strpos($bare, 'parent') === 0 || strpos($bare, $alias . '.parent') !== false) {
+                    return true;
+                }
+            }
+            if (is_array($value) && $this->hasCategoryMemberParentCondition($value)) {
+                return true;
+            }
+            if (is_numeric($key) && is_string($value) && strpos($value, $alias) !== false && preg_match('/\bparent\b/i', $value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
      * This method handles popular parameters and adds conditions to query
      *
      * @param array $where Current conditions
@@ -1075,53 +1179,47 @@ class Fetch extends CoreTools
                                 $parents_in = $this->modx->getChildIds(0, $depth, ['context' => $this->config['context']]);
                             }
                         }
-                        // Support of MiniShop3 extra categories
-                        $members = [];
-                        $resourceMap = $this->modx->classMap['MODX\\Revolution\\' . 'modResource'] ?? [];
-                        $ms3Category = 'MiniShop3\\Model\\' . 'msCategory';
-                        $ms3CategoryMember = 'MiniShop3\\Model\\' . 'msCategoryMember';
-                        if (empty($this->config['disableMS3']) && in_array($ms3Category, $resourceMap, true)) {
-                            if (!empty($parents_in) || !empty($parents_out)) {
-                                $q = $this->modx->newQuery($ms3CategoryMember);
-                                if (!empty($parents_in)) {
-                                    $q->where(['category_id:IN' => $parents_in]);
-                                }
-                                if (!empty($parents_out)) {
-                                    $q->where(['category_id:NOT IN' => $parents_out]);
-                                }
-                                $q->select('product_id');
-                                $tstart = microtime(true);
-                                if ($q->prepare() && $q->stmt->execute()) {
-                                    $this->modx->queryTime += microtime(true) - $tstart;
-                                    $this->modx->executedQueries++;
-                                    $members = $q->stmt->fetchAll(PDO::FETCH_COLUMN);
-                                }
-                            }
-                        }
+                        // Support of MiniShop3 extra categories via SQL EXISTS
+                        $memberTable = $this->categoryMemberTable();
+                        $escapedAlias = str_replace('`', '``', $alias);
+
                         // Add parent to conditions
-                        if (!empty($parents_in) && !empty($members)) {
-                            if (!empty($this->config['includeParents'])) {
-                                $members = array_merge($members, $parents_in);
+                        if (!empty($parents_in)) {
+                            $inList = implode(',', array_map('intval', $parents_in));
+                            if (!empty($memberTable)) {
+                                $parentCond = "`{$escapedAlias}`.`parent` IN ({$inList})";
+                                if (!empty($this->config['includeParents'])) {
+                                    $parentCond .= " OR `{$escapedAlias}`.`id` IN ({$inList})";
+                                }
+                                $existsCond = "EXISTS (SELECT 1 FROM {$memberTable} `cm` WHERE `cm`.`product_id` = `{$escapedAlias}`.`id` AND `cm`.`category_id` IN ({$inList}))";
+                                $where[] = "({$parentCond} OR {$existsCond})";
+                            } elseif (!empty($this->config['includeParents'])) {
+                                $where[] = [
+                                    $alias . '.parent:IN' => $parents_in,
+                                    'OR:' . $alias . '.id:IN' => $parents_in,
+                                ];
+                            } else {
+                                $where[$alias . '.parent:IN'] = $parents_in;
                             }
-                            $where[] = [
-                                $alias . '.parent:IN' => $parents_in,
-                                'OR:' . $alias . '.id:IN' => $members,
-                            ];
-                        } elseif (!empty($parents_in) && !empty($this->config['includeParents'])) {
-                            $where[] = [
-                                $alias . '.parent:IN' => $parents_in,
-                                'OR:' . $alias . '.id:IN' => $parents_in,
-                            ];
-                        } elseif (!empty($parents_in)) {
-                            $where[$alias . '.parent:IN'] = $parents_in;
                         }
-                        if (!empty($parents_out) && !empty($this->config['includeParents'])) {
-                            $where[] = [
-                                $alias . '.parent:NOT IN' => $parents_out,
-                                'AND:' . $alias . '.id:NOT IN' => $parents_out,
-                            ];
-                        } elseif (!empty($parents_out)) {
-                            $where[$alias . '.parent:NOT IN'] = $parents_out;
+
+                        if (!empty($parents_out)) {
+                            // Exclusions are independent, so they win when include/exclude overlap.
+                            $outList = implode(',', array_map('intval', $parents_out));
+                            if (!empty($memberTable)) {
+                                $where[] = "`{$escapedAlias}`.`parent` NOT IN ({$outList})";
+                                $where[] = "NOT EXISTS (SELECT 1 FROM {$memberTable} `cmo` WHERE `cmo`.`product_id` = `{$escapedAlias}`.`id` AND `cmo`.`category_id` IN ({$outList}))";
+                                if (!empty($this->config['includeParents'])) {
+                                    $where[] = "`{$escapedAlias}`.`id` NOT IN ({$outList})";
+                                }
+                            } elseif (!empty($this->config['includeParents'])) {
+                                $where[] = [
+                                    $alias . '.parent:NOT IN' => $parents_out,
+                                    'AND:' . $alias . '.id:NOT IN' => $parents_out,
+                                ];
+                            } else {
+                                $where[$alias . '.parent:NOT IN'] = $parents_out;
+                            }
                         }
                     }
                     break;
