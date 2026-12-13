@@ -28,6 +28,60 @@ class FenomErrorLogTest extends TestCase
         $this->assertNotNull($this->pdoTools->getStore('modchunk/12', 'fenom'));
     }
 
+    public function testBangPrefixedModifierNamesWarnOncePerName(): void
+    {
+        // #134: '!' in a Fenom modifier name mimics the uncacheable
+        // MODX tag but has no such effect in Fenom — warn once per
+        // distinct name, keep the name itself out of the output path.
+        // Distinct chunk ids: Fenom caches compiled templates per
+        // chunk identity, so reusing one id would replay the first
+        // compilation instead of executing each modifier call.
+        $makeChunk = static fn(string $content, int $id): array => [
+            'content' => $content,
+            'binding' => 'modchunk',
+            'origin' => '',
+            'id' => $id,
+            'name' => 'tpl.bang.probe' . $id,
+            'elementName' => 'tpl.bang.probe' . $id,
+        ];
+
+        $this->fenom()->process($makeChunk("{'!missingSnippet134' | snippet}", 21));
+        $this->fenom()->process($makeChunk("{'!missingSnippet134' | snippet}", 22));
+        $this->fenom()->process($makeChunk("{'!missingChunk134' | chunk}", 23));
+        $this->fenom()->process($makeChunk("{'missingSnippet134' | snippet}", 24));
+
+        $warnings = array_values(array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_WARN
+                && str_contains((string)($l['message'] ?? ''), "leading '!'")
+        ));
+        self::assertCount(2, $warnings);
+        self::assertStringContainsString("'snippet': leading '!' in '!missingSnippet134'", $warnings[0]['message']);
+        self::assertStringContainsString("'chunk': leading '!' in '!missingChunk134'", $warnings[1]['message']);
+    }
+
+    public function testNonStringModifierNameDoesNotWarn(): void
+    {
+        // #134: the guard only fires for string names; an integer
+        // argument must pass through without a warning (and without
+        // a TypeError from the prefix check).
+        $this->fenom()->process([
+            'content' => '{123 | snippet}',
+            'binding' => 'modchunk',
+            'origin' => '',
+            'id' => 25,
+            'name' => 'tpl.bang.intarg',
+            'elementName' => 'tpl.bang.intarg',
+        ]);
+
+        $warnings = array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_WARN
+                && str_contains((string)($l['message'] ?? ''), "leading '!'")
+        );
+        self::assertCount(0, $warnings);
+    }
+
     public function testProcessFileOriginUsesCanonicalFileLabel(): void
     {
         $file = rtrim(str_replace('\\', '/', MODX_CORE_PATH), '/') . '/elements/chunks/item.tpl';
