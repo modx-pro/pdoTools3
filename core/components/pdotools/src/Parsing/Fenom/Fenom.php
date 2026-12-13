@@ -131,6 +131,9 @@ class Fenom extends \Fenom
                     }
                 } else {
                     $cache = preg_replace('#^<\?php#', '', $cache);
+                    // #116: compiled Fenom code constructs Fenom\Render from
+                    // a $fenom variable in eval scope.
+                    $fenom = $this;
                     $tpl = eval($cache);
                 }
             } else {

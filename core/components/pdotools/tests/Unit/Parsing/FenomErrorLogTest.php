@@ -82,6 +82,34 @@ class FenomErrorLogTest extends TestCase
         self::assertCount(0, $warnings);
     }
 
+    public function testExactCacheEvalPathRendersCompiledTemplate(): void
+    {
+        // #116: with useFenomCache on, the second render in a fresh
+        // process state goes through getExactCache + eval(), where the
+        // compiled code expects a $fenom variable in scope.
+        $this->modx->cacheManager = $this->modx->getCacheManager();
+        $this->pdoTools->config(['useFenomCache' => true]);
+
+        $chunk = [
+            'content' => "Hello {'World' | upper}!",
+            'binding' => 'modchunk',
+            'origin' => '',
+            'id' => 31,
+            'name' => 'tpl.cache.eval',
+            'elementName' => 'tpl.cache.eval',
+        ];
+
+        $first = $this->fenom()->process($chunk);
+        self::assertStringContainsString('Hello WORLD!', (string)$first);
+
+        // Drop the in-memory template so the next process() call must
+        // take the exact-cache eval path, like a fresh request would.
+        $this->pdoTools->setStore('modchunk/31', null, 'fenom');
+        $second = $this->fenom()->process($chunk);
+
+        self::assertSame($first, $second);
+    }
+
     public function testProcessFileOriginUsesCanonicalFileLabel(): void
     {
         $file = rtrim(str_replace('\\', '/', MODX_CORE_PATH), '/') . '/elements/chunks/item.tpl';
