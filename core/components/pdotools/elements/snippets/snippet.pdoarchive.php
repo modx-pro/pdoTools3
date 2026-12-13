@@ -24,7 +24,9 @@ $outputSeparator = $modx->getOption('outputSeparator', $scriptProperties, "\n");
 $additionalPlaceholders = $properties = [];
 if (isset($this) && $this instanceof modSnippet) {
     $properties = $this->get('properties');
-} elseif ($snippet = $modx->getObject(modSnippet::class, ['name' => 'pdoResources'])) {
+} elseif ($snippet = $modx->getObject(modSnippet::class, ['name' => 'pdoArchive'])) {
+    // #52: was 'pdoResources' — the fallback built additionalPlaceholders
+    // by another snippet's property list.
     $properties = $snippet->get('properties');
 }
 if (!empty($properties)) {
