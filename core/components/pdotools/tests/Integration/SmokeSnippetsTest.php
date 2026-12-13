@@ -309,6 +309,45 @@ class SmokeSnippetsTest extends ModxTestCase
         ]);
         $this->assertStringContainsString('SmokeChildA<hr>SmokeChildB<hr>SmokeChildC', $out);
 
+        // #15: limitOnPage sets the page size independently of limit.
+        $out = (string)$this->runPdoSnippet('pdoPage', $base + [
+            'limit' => 10,
+            'limitOnPage' => 2,
+            'page' => 2,
+        ]);
+        $this->assertStringContainsString('SmokeChildC', $out);
+        $this->assertStringNotContainsString('SmokeChildB', $out);
+        $this->assertStringNotContainsString('SmokeChildA', $out);
+
+        // #15: ?limit= in the URL is ignored when limitOnPage is set.
+        $previousRequestLimit = $_REQUEST['limit'] ?? null;
+        $_REQUEST['limit'] = '10';
+        try {
+            $out = (string)$this->runPdoSnippet('pdoPage', $base + [
+                'limit' => 10,
+                'limitOnPage' => 2,
+                'page' => 2,
+            ]);
+            $this->assertStringContainsString('SmokeChildC', $out);
+            $this->assertStringNotContainsString('SmokeChildA', $out);
+        } finally {
+            if ($previousRequestLimit === null) {
+                unset($_REQUEST['limit']);
+            } else {
+                $_REQUEST['limit'] = $previousRequestLimit;
+            }
+        }
+
+        // #15: maxLimit caps the effective limitOnPage value.
+        $out = (string)$this->runPdoSnippet('pdoPage', $base + [
+            'limit' => 10,
+            'limitOnPage' => 5,
+            'maxLimit' => 2,
+            'page' => 1,
+        ]);
+        $this->assertStringContainsString('SmokeChildB', $out);
+        $this->assertStringNotContainsString('SmokeChildC', $out);
+
         // toPlaceholder stores the output instead of returning it.
         $this->runPdoSnippet('pdoPage', $base + [
             'limit' => 2,

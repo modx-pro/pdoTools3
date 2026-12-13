@@ -25,6 +25,16 @@ if (empty($totalVar)) {
     $totalVar = 'page.total';
     $scriptProperties['totalVar'] = $totalVar;
 }
+// #15: &limitOnPage sets the pagination page size independently of
+// the generic &limit (which the inner element may interpret itself
+// and which ?limit= in the URL overrides). Resolved up front, before
+// the Paginator snapshot below, so loadJsCss()/ajaxTplMore see the
+// effective limit as [[+limit]] too; the $_REQUEST['limit'] block
+// further down is then skipped entirely (see there).
+$limitOnPageValue = isset($limitOnPage) && is_numeric($limitOnPage) ? (int)$limitOnPage : 0;
+if ($limitOnPageValue > 0) {
+    $scriptProperties['limit'] = $limitOnPageValue;
+}
 if (empty($page)) {
     $page = 1;
 }
@@ -111,8 +121,8 @@ if (isset($_REQUEST[$pageVarKey]) && $strictMode && (!is_numeric($_REQUEST[$page
 $scriptProperties['page'] = $page;
 $scriptProperties['request'] = $_REQUEST;
 $scriptProperties['setTotal'] = true;
-// Limit
-if (isset($_REQUEST['limit'])) {
+// Limit (#15: skipped entirely when &limitOnPage was resolved above)
+if ($limitOnPageValue <= 0 && isset($_REQUEST['limit'])) {
     if (is_numeric($_REQUEST['limit']) && abs($_REQUEST['limit']) > 0) {
         $scriptProperties['limit'] = abs($_REQUEST['limit']);
     } elseif ($strictMode) {
