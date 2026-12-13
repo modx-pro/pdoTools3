@@ -715,6 +715,7 @@ class Fetch extends CoreTools
         }
 
         $fields = $this->modx->getFields($this->config['class']);
+        $fieldsLower = array_change_key_case($fields, CASE_LOWER);
         $sorts = $this->replaceTVCondition($tmp);
         foreach ($sorts as $sortby => $sortdir) {
             if (preg_match_all('#`TV(.*?)`#', $sortby, $matches)) {
@@ -742,6 +743,45 @@ class Fetch extends CoreTools
                 }
             } elseif (array_key_exists($sortby, $fields)) {
                 $sortby = $alias . '.' . $sortby;
+            } else {
+                // #118: a plain sort field the class does not have (e.g.
+                // the snippet default sortby=publishedon queried on a
+                // non-modResource class) used to break the whole query
+                // with an SQL error. Fall back to PK sorting instead,
+                // per comma-separated part (direction words preserved).
+                // Functional expressions, TV casts above and fields
+                // carrying another alias prefix pass through untouched.
+                if (is_string($sortby) && strpos($sortby, '(') === false) {
+                    $parts = explode(',', $sortby);
+                    foreach ($parts as &$part) {
+                        $check = trim(str_replace('`', '', $part));
+                        $direction = '';
+                        if (preg_match('/^(.*?)\s+(ASC|DESC)$/i', $check, $matches)) {
+                            $check = trim($matches[1]);
+                            $direction = ' ' . strtoupper($matches[2]);
+                        }
+                        if ($check === '' || preg_match('/[+\-*\/%]/', $check)) {
+                            continue;
+                        }
+                        $field = $check;
+                        if (strpos($check, '.') !== false) {
+                            [$prefix, $field] = explode('.', $check, 2);
+                            $prefixPos = strrpos($prefix, '\\');
+                            if ($prefixPos !== false) {
+                                $prefix = substr($prefix, $prefixPos + 1);
+                            }
+                            if (strcasecmp($prefix, $alias) !== 0) {
+                                continue;
+                            }
+                        }
+                        if (!array_key_exists(strtolower($field), $fieldsLower)) {
+                            $this->addTime('Sort field <b>' . $field . '</b> not found in class <b>' . $this->config['class'] . '</b>, falling back to PK <b>' . $this->pk . '</b>');
+                            $part = $alias . '.' . $this->pk . $direction;
+                        }
+                    }
+                    unset($part);
+                    $sortby = implode(',', $parts);
+                }
             }
             // Escaping of columns names
             $tmp = explode(',', $sortby);

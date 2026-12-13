@@ -188,6 +188,24 @@ namespace MODX\Revolution {
                 return 'id';
             }
 
+            public function getFields($class)
+            {
+                // Field lists mirror the real schema (modx.mysql.schema.xml,
+                // ancestry merged) for the classes unit tests sort by;
+                // values are placeholder defaults — only keys (and the
+                // null default of e.g. modResource.uri) are meaningful.
+                $map = [
+                    'modUser' => ['id', 'username', 'password', 'cachepwd', 'class_key', 'active', 'remote_key', 'remote_data', 'hash_class', 'salt', 'primary_group', 'session_stale', 'sudo', 'createdon'],
+                    'modResource' => ['id', 'type', 'pagetitle', 'longtitle', 'description', 'alias', 'link_attributes', 'published', 'pub_date', 'unpub_date', 'parent', 'isfolder', 'introtext', 'content', 'richtext', 'template', 'menuindex', 'searchable', 'cacheable', 'createdby', 'createdon', 'editedby', 'editedon', 'deleted', 'deletedon', 'deletedby', 'publishedon', 'publishedby', 'menutitle', 'content_dispo', 'hidemenu', 'class_key', 'context_key', 'content_type', 'uri', 'uri_override', 'hide_children_in_tree', 'show_in_tree', 'properties', 'alias_visible'],
+                ];
+                $parts = explode('\\', (string)$class);
+                $short = (string)end($parts);
+
+                return isset($map[$short])
+                    ? array_fill_keys($map[$short], null)
+                    : ['id' => null];
+            }
+
             public function getTableName($class)
             {
                 return $this->classMap[$class]['table'] ?? null;
