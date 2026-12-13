@@ -17,12 +17,16 @@ $tmp = [
     ],
     'offset' => [
         'type' => 'numberfield',
-        'value' => '',
+        'value' => 0,
+    ],
+    'showLog' => [
+        'type' => 'combo-boolean',
+        'value' => false,
     ],
 
     'page' => [
         'type' => 'numberfield',
-        'value' => '',
+        'value' => 1,
     ],
     'pageVarKey' => [
         'type' => 'textfield',
@@ -185,6 +189,14 @@ $tmp = [
     'strictMode' => [
         'type' => 'combo-boolean',
         'value' => true,
+    ],
+    'disableModernPagination' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'disableMS3' => [
+        'type' => 'combo-boolean',
+        'value' => false,
     ],
 
 ];

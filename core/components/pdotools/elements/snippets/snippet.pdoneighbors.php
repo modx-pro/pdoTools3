@@ -17,6 +17,13 @@ if (empty($id)) {
 if (empty($limit)) {
     $limit = 1;
 }
+// #48: align the programmatic path with the snippet property default
+// (depth=0: only direct children are expanded when &parents is given).
+// Without this, calls lacking &depth (or passing ''/null) inherited
+// Fetch's 10-level expansion while manager/tag calls got 0.
+if (empty($scriptProperties['depth'])) {
+    $scriptProperties['depth'] = 0;
+}
 if (!isset($outputSeparator)) {
     $outputSeparator = "\n";
 }

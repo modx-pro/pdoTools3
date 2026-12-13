@@ -32,6 +32,17 @@ $limit = $limit ?: 10;
 if (!empty($maxCrumbs)) {
     $limit = $maxCrumbs;
 }
+// #48: the Fetch query must not re-limit what the normalized $limit
+// already bounds. Previously a tag-passed &limit=`0` became 10 locally
+// (getParentIds depth below) but stayed 0 in $scriptProperties, and
+// syncing the value verbatim would cut the farthest ancestor out of
+// the query (the id list also contains the resource itself and the
+// optional home crumb). The id list is already bounded by the depth
+// above, so drop the query LIMIT entirely.
+$scriptProperties['limit'] = 0;
+if (isset($return) && is_string($return)) {
+    $return = strtolower($return);
+}
 if (!empty($containerTpl)) {
     $tplWrapper = $containerTpl;
 }
@@ -148,7 +159,11 @@ $default = [
     'disableConditions' => true,
 ];
 
-// Merge all properties and run!
+// Merge all properties and run! The internal query must always
+// return rows: a user &return (declared in properties since #48)
+// governs only the final output below, so force data here like
+// pdoNeighbors/pdoArchive do instead of letting it leak into Fetch.
+$scriptProperties['return'] = 'data';
 $pdoFetch->addTime('Query parameters ready');
 $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
 $rows = $pdoFetch->run();
@@ -216,6 +231,18 @@ if (!empty($rows) && is_array($rows)) {
     }
 }
 if (isset($return) && $return === 'data') {
+    // #48: honor the placeholder parameters in data mode too (like
+    // pdoNeighbors), instead of returning the array past them.
+    if (!empty($toSeparatePlaceholders)) {
+        $modx->setPlaceholders($output, $toSeparatePlaceholders);
+    }
+    if (!empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $output);
+    }
+    if (!empty($showLog) && $modx->user->isAuthenticated('mgr')) {
+        $modx->setPlaceholder('pdoCrumbsLog', print_r($pdoFetch->getTime(), true));
+    }
+
     return $output;
 }
 
@@ -227,7 +254,7 @@ if (count($output) == 1 && !empty($hideSingle)) {
 }
 
 $log = '';
-if ($modx->user->isAuthenticated('mgr') && (bool)$showLog) {
+if (!empty($showLog) && $modx->user->isAuthenticated('mgr')) {
     $modx->setPlaceholder('pdoCrumbsLog', print_r($pdoFetch->getTime(), true));
 }
 

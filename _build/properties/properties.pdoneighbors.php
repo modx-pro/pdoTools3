@@ -5,7 +5,7 @@ $properties = [];
 $tmp = [
     'id' => [
         'type' => 'numberfield',
-        'value' => '',
+        'value' => 0,
     ],
     'limit' => [
         'type' => 'numberfield',
@@ -83,6 +83,19 @@ $tmp = [
     'showLog' => [
         'type' => 'combo-boolean',
         'value' => false,
+    ],
+    'setTotal' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'return' => [
+        'type' => 'list',
+        'options' => [
+            ['text' => 'chunks', 'value' => 'chunks'],
+            ['text' => 'data', 'value' => 'data'],
+            ['text' => 'json', 'value' => 'json'],
+        ],
+        'value' => 'chunks',
     ],
     'fastMode' => [
         'type' => 'combo-boolean',

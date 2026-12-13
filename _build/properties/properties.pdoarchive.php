@@ -41,6 +41,14 @@ $tmp = [
         'type' => 'combo-boolean',
         'value' => false,
     ],
+    'setTotal' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'disableMS3' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
     'sortby' => [
         'type' => 'textfield',
         'value' => 'createdon',
@@ -64,10 +72,11 @@ $tmp = [
     'sortdirTV' => [
         'type' => 'list',
         'options' => [
+            ['text' => 'As &sortdir', 'value' => ''],
             ['text' => 'ASC', 'value' => 'ASC'],
             ['text' => 'DESC', 'value' => 'DESC'],
         ],
-        'value' => 'ASC',
+        'value' => '',
     ],
     'limit' => [
         'type' => 'numberfield',

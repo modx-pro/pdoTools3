@@ -15,6 +15,26 @@ $tmp = [
         'type' => 'textfield',
         'value' => '',
     ],
+    'showLog' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'setTotal' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'priorityTV' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
+    'return' => [
+        'type' => 'list',
+        'options' => [
+            ['text' => 'chunks', 'value' => 'chunks'],
+            ['text' => 'data', 'value' => 'data'],
+        ],
+        'value' => 'chunks',
+    ],
     'context' => [
         'type' => 'textfield',
         'value' => '',

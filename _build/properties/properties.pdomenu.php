@@ -8,6 +8,22 @@ $tmp = [
         'type' => 'combo-boolean',
         'value' => false,
     ],
+    'setTotal' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'return' => [
+        'type' => 'list',
+        'options' => [
+            ['text' => 'chunks', 'value' => 'chunks'],
+            ['text' => 'data', 'value' => 'data'],
+            ['text' => 'json', 'value' => 'json'],
+            ['text' => 'sql', 'value' => 'sql'],
+            ['text' => 'ids', 'value' => 'ids'],
+            ['text' => 'serialize', 'value' => 'serialize'],
+        ],
+        'value' => 'chunks',
+    ],
     'fastMode' => [
         'type' => 'combo-boolean',
         'value' => false,
@@ -101,11 +117,10 @@ $tmp = [
         'value' => 0,
     ],
 
-    // cssTpl
-    // jsTpl
-
-    // textOfLinks
-    // titleOfLinks
+    'titleOfLinks' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
 
     'rowIdPrefix' => [
         'type' => 'textfield',

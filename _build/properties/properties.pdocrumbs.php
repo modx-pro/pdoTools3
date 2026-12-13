@@ -7,6 +7,18 @@ $tmp = [
         'type' => 'combo-boolean',
         'value' => false,
     ],
+    'setTotal' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'return' => [
+        'type' => 'list',
+        'options' => [
+            ['text' => 'chunks', 'value' => 'chunks'],
+            ['text' => 'data', 'value' => 'data'],
+        ],
+        'value' => 'chunks',
+    ],
     'fastMode' => [
         'type' => 'combo-boolean',
         'value' => false,
