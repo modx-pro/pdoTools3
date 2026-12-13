@@ -143,33 +143,66 @@ if (empty($scriptProperties['cache_key'])) {
 
 $output = '';
 $tree = [];
-if ($cache) {
-    $tree = $menuBuilder->pdoTools->getCache($scriptProperties);
-}
-if (empty($tree)) {
-    $data = $menuBuilder->pdoTools->run();
-    $data = $menuBuilder->pdoTools->buildTree($data, 'id', 'parent', $specified_parents);
-    $tree = [];
-    foreach ($data as $k => $v) {
-        if (empty($v['id'])) {
-            if (!in_array($k, $specified_parents) && !$menuBuilder->checkResource($k)) {
-                continue;
+$returnMode = isset($return) && is_string($return) ? strtolower($return) : '';
+if ($returnMode === 'sql') {
+    // #126: answer with the Fetch query behind the menu. This runs
+    // before any tree building, on the unmutated builder config:
+    // a single run() that returns the SQL without executing it and
+    // without touching the tree cache. (A second run() after the
+    // data run would see config already rewritten by addTVFilters()
+    // and could return a different query than the executed one.)
+    $menuBuilder->pdoTools->config(['return' => 'sql']);
+    $output = $menuBuilder->pdoTools->run();
+} else {
+    if ($cache) {
+        $tree = $menuBuilder->pdoTools->getCache($scriptProperties);
+    }
+    if (empty($tree)) {
+        $data = $menuBuilder->pdoTools->run();
+        $data = $menuBuilder->pdoTools->buildTree($data, 'id', 'parent', $specified_parents);
+        $tree = [];
+        foreach ($data as $k => $v) {
+            if (empty($v['id'])) {
+                if (!in_array($k, $specified_parents) && !$menuBuilder->checkResource($k)) {
+                    continue;
+                } else {
+                    $tree = array_merge($tree, $v['children']);
+                }
             } else {
-                $tree = array_merge($tree, $v['children']);
+                $tree[$k] = $v;
             }
-        } else {
-            $tree[$k] = $v;
+        }
+        if ($cache) {
+            $menuBuilder->pdoTools->setCache($tree, $scriptProperties);
         }
     }
-    if ($cache) {
-        $menuBuilder->pdoTools->setCache($tree, $scriptProperties);
+    if ($returnMode === 'data') {
+        return $tree;
     }
-}
-if (isset($return) && $return === 'data') {
-    return $tree;
-}
-if (!empty($tree)) {
-    $output = $menuBuilder->templateTree($tree);
+    // #126: the remaining common &return modes apply to the built
+    // menu tree and, like chunks output, honor toPlaceholder below.
+    if ($returnMode === 'json') {
+        $encoded = json_encode($tree, JSON_INVALID_UTF8_SUBSTITUTE);
+        $output = $encoded === false ? '' : $encoded;
+    } elseif ($returnMode === 'serialize') {
+        $output = serialize($tree);
+    } elseif ($returnMode === 'ids') {
+        $ids = [];
+        $walk = static function (array $nodes) use (&$walk, &$ids): void {
+            foreach ($nodes as $node) {
+                if (!empty($node['id'])) {
+                    $ids[] = $node['id'];
+                }
+                if (!empty($node['children']) && is_array($node['children'])) {
+                    $walk($node['children']);
+                }
+            }
+        };
+        $walk($tree);
+        $output = implode(',', $ids);
+    } elseif (!empty($tree)) {
+        $output = $menuBuilder->templateTree($tree);
+    }
 }
 
 if ($modx->user->isAuthenticated('mgr') && !empty($showLog)) {
