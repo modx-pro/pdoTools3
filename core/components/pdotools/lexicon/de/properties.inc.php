@@ -115,17 +115,17 @@ $_lang['pdotools_prop_pageLinkScheme'] = 'Schema der Generierung der Links zu de
 $_lang['pdotools_prop_pageVarKey'] = 'Der Name des Parameters, der in der URL die Seitennummer angibt.';
 $_lang['pdotools_prop_plPrefix'] = 'Präfix für Platzhalter; Standard ist "wf.".';
 
-$_lang['pdotools_prop_tplPage'] = 'Chunk für einen normalen Link zu einer Seite.';
-$_lang['pdotools_prop_tplPageActive'] = 'Chunk für den Link zur aktuellen Seite.';
-$_lang['pdotools_prop_tplPageFirst'] = 'Chunk für den Link zur ersten Seite.';
-$_lang['pdotools_prop_tplPagePrev'] = 'Chunk für den Link zur vorhergehenden Seite.';
-$_lang['pdotools_prop_tplPageLast'] = 'Chunk für den Link zur letzten Seite.';
-$_lang['pdotools_prop_tplPageNext'] = 'Chunk für den Link zur nächsten Seite.';
-$_lang['pdotools_prop_tplPageFirstEmpty'] = 'Chunk, der ausgegeben wird, wenn es keinen Link zur ersten Seite gibt (z.B. weil die aktuelle Seite die erste Seite ist).';
-$_lang['pdotools_prop_tplPagePrevEmpty'] = 'Chunk, der ausgegeben wird, wenn es keinen Link zur vorhergehenden Seite gibt (z.B. weil die aktuelle Seite die erste Seite ist).';
-$_lang['pdotools_prop_tplPageLastEmpty'] = 'Chunk, der ausgegeben wird, wenn es keinen Link zur letzten Seite gibt (z.B. weil die aktuelle Seite die letzte Seite ist).';
-$_lang['pdotools_prop_tplPageNextEmpty'] = 'Chunk, der ausgegeben wird, wenn es keinen Link zur nächsten Seite gibt (z.B. weil die aktuelle Seite die letzte Seite ist).';
-$_lang['pdotools_prop_tplPageSkip'] = 'Chunk, der fehlende Paginierungs-Links repräsentiert (z.B. durch Auslassungspunkte). Wird im erweiterten Modus (wenn die Eigenschaft "&pageLimit" auf einen Wert >= 7 gesetzt wurde) verwendet.';
+$_lang['pdotools_prop_tplPage'] = 'Chunk für einen normalen Link zu einer Seite. Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPageActive'] = 'Chunk für den Link zur aktuellen Seite. Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPageFirst'] = 'Chunk für den Link zur ersten Seite. Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPagePrev'] = 'Chunk für den Link zur vorhergehenden Seite. Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPageLast'] = 'Chunk für den Link zur letzten Seite. Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPageNext'] = 'Chunk für den Link zur nächsten Seite. Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPageFirstEmpty'] = 'Chunk, der ausgegeben wird, wenn es keinen Link zur ersten Seite gibt (z.B. weil die aktuelle Seite die erste Seite ist). Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPagePrevEmpty'] = 'Chunk, der ausgegeben wird, wenn es keinen Link zur vorhergehenden Seite gibt (z.B. weil die aktuelle Seite die erste Seite ist). Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPageLastEmpty'] = 'Chunk, der ausgegeben wird, wenn es keinen Link zur letzten Seite gibt (z.B. weil die aktuelle Seite die letzte Seite ist). Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPageNextEmpty'] = 'Chunk, der ausgegeben wird, wenn es keinen Link zur nächsten Seite gibt (z.B. weil die aktuelle Seite die letzte Seite ist). Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
+$_lang['pdotools_prop_tplPageSkip'] = 'Chunk, der fehlende Paginierungs-Links repräsentiert (z.B. durch Auslassungspunkte). Wird im erweiterten Modus (wenn die Eigenschaft "&pageLimit" auf einen Wert >= 7 gesetzt wurde) verwendet. Die Legacy-Klassen page-item/page-link sind veraltet (deprecated) und werden im nächsten Major-Release entfernt.';
 $_lang['pdotools_prop_tplPageWrapper'] = 'Chunk, der den gesamten Paginierungs-Block definiert. Es können die Platzhalter [[+first]], [[+prev]], [[+pages]], [[+next]] und [[+last]] verwendet werden.';
 
 $_lang['pdotools_prop_previewUnpublished'] = 'Optional. Wenn diese Einstellung auf "Ja" gesetzt wird, Sie in den Manager eingeloggt sind und die Berechtigung "view_unpublished" besitzen, so können Sie in der Vorschau Ihrer Site auch unveröffentlichte Ressourcen im Menü sehen.';
