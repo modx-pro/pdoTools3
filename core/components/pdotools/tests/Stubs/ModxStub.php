@@ -76,6 +76,12 @@ namespace MODX\Revolution {
             public $executedQueries = 0;
             /** @var string[] */
             public $logs = [];
+            /** @var array<int, string> */
+            public $sjscripts = [];
+            /** @var array<int, string> */
+            public $jscripts = [];
+            /** @var array<int, string> */
+            public $csscripts = [];
 
             public function __construct()
             {
@@ -112,6 +118,21 @@ namespace MODX\Revolution {
             public function log($level, $message): void
             {
                 $this->logs[] = ['level' => $level, 'message' => $message];
+            }
+
+            public function regClientStartupScript($src, $plaintext = false): void
+            {
+                $this->sjscripts[] = $plaintext ? $src : '<script src="' . $src . '"></script>';
+            }
+
+            public function regClientScript($src, $plaintext = false): void
+            {
+                $this->jscripts[] = $plaintext ? $src : '<script src="' . $src . '"></script>';
+            }
+
+            public function regClientCSS($src): void
+            {
+                $this->csscripts[] = '<link rel="stylesheet" href="' . $src . '" />';
             }
 
             // Fixture simplification: the real modX delegates to PDO::quote()

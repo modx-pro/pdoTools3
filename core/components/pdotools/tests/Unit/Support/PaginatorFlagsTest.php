@@ -91,4 +91,20 @@ class PaginatorFlagsTest extends TestCase
         $this->assertSame(1, $this->tools->lastChunkProperties['isSkip']);
         $this->assertSame(0, $this->tools->lastChunkProperties['isActive']);
     }
+
+    public function testLoadJsCssRegistersVanillaStartupScript(): void
+    {
+        // PR #20: the default startup block initializes the vanilla
+        // pdopage namespace (including the instances registry).
+        $this->modx->resource = new class {
+            public int $id = 42;
+        };
+        $this->paginator->loadJsCss();
+
+        $startup = implode("\n", $this->modx->sjscripts);
+        $this->assertStringContainsString(
+            '<script>pdoPage = {callbacks: {}, keys: {}, configs: {}, instances: {}};</script>',
+            $startup
+        );
+    }
 }
