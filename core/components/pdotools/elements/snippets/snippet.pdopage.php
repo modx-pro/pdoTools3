@@ -265,15 +265,24 @@ if (!empty($setMeta)) {
         : $url;
     // #128: void <link> elements are emitted without the trailing
     // slash (a W3C validator warning in HTML output).
-    $modx->regClientStartupHTMLBlock('<link rel="canonical" href="' . $canurl . '">');
-    if ($data[$pageVarKey] > 1) {
-        $prevUrl = $paginator->makePageLink($canurl, $data[$pageVarKey] - 1);
+    $currentPage = (int)($data[$pageVarKey] ?? $page);
+    // PR #43: self-referencing canonical per page. Page 2+ goes
+    // through makePageLink like prev/next (remaining GET params are
+    // kept, except the resource id and the page variable); page 1
+    // keeps the plain base URL even under ajax config, where
+    // makePageLink would append page=1.
+    $canonicalUrl = $currentPage > 1
+        ? $paginator->makePageLink($canurl, $currentPage)
+        : $canurl;
+    $modx->regClientStartupHTMLBlock('<link rel="canonical" href="' . $canonicalUrl . '">');
+    if ($currentPage > 1) {
+        $prevUrl = $paginator->makePageLink($canurl, $currentPage - 1);
         $modx->regClientStartupHTMLBlock(
             '<link rel="prev" href="' . $prevUrl . '">'
         );
     }
-    if ($data[$pageVarKey] < $data[$pageCountVar]) {
-        $nextUrl = $paginator->makePageLink($canurl, $data[$pageVarKey] + 1);
+    if ($currentPage < (int)($data[$pageCountVar] ?? 0)) {
+        $nextUrl = $paginator->makePageLink($canurl, $currentPage + 1);
         $modx->regClientStartupHTMLBlock(
             '<link rel="next" href="' . $nextUrl . '">'
         );
