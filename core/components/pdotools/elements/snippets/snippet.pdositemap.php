@@ -24,8 +24,21 @@ if (empty($sitemapSchema)) {
 if (empty($outputSeparator)) {
     $outputSeparator = "\n";
 }
-if (empty($cacheKey)) {
-    $scriptProperties['cacheKey'] = 'sitemap/' . substr(md5(json_encode($scriptProperties)), 0, 6);
+// #48: normalize the user-facing mode once, up front. It drives both
+// the final output below and the cache key, so the chunked and data
+// representations cached under one key never mix (an explicitly given
+// cacheKey gets the mode appended for the same reason).
+$return = isset($return) && is_string($return) && strtolower($return) === 'data' ? 'data' : 'chunks';
+if (!empty($scriptProperties['cache_key'])) {
+    // getCacheKey() prefers the undeclared cache_key alias over
+    // cacheKey; suffix it too or the representations would mix there.
+    $scriptProperties['cache_key'] .= '/' . $return;
+} elseif (empty($cacheKey)) {
+    $cacheHashSource = $scriptProperties;
+    $cacheHashSource['return'] = $return;
+    $scriptProperties['cacheKey'] = 'sitemap/' . substr(md5(json_encode($cacheHashSource)), 0, 6);
+} else {
+    $scriptProperties['cacheKey'] .= '/' . $return;
 }
 
 // Convert parameters from GoogleSiteMap if exists
@@ -150,15 +163,17 @@ $default = [
     'scheme' => 'full',
     'limit' => 0,
 ];
-// Merge all properties and run!
+// Merge all properties and run! The internal query must always
+// return rows: a user &return (declared in properties since #48)
+// governs only the final output below, so force data here instead of
+// letting it leak into Fetch (the cache key above already carries
+// the effective mode, so cached modes stay separated).
+$scriptProperties['return'] = 'data';
 $pdoFetch->addTime('Query parameters ready');
 $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
 
 if (!empty($cache)) {
     $data = $pdoFetch->getCache($scriptProperties);
-}
-if (!isset($return)) {
-    $return = 'chunks';
 }
 if (empty($data)) {
     $now = time();

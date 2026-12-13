@@ -31,6 +31,10 @@ $tmp = [
         'type' => 'numberfield',
         'value' => 0,
     ],
+    'cacheKey' => [
+        'type' => 'textfield',
+        'value' => 'title_crumbs',
+    ],
 
     'tplPages' => [
         'type' => 'textfield',

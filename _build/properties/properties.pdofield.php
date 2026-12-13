@@ -5,7 +5,7 @@ $properties = [];
 $tmp = [
     'id' => [
         'type' => 'numberfield',
-        'value' => '',
+        'value' => 0,
     ],
     'field' => [
         'type' => 'textfield',

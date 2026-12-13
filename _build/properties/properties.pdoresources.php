@@ -15,6 +15,26 @@ $tmp = [
         'type' => 'combo-boolean',
         'value' => false,
     ],
+    'setTotal' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'disableMS3' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'return' => [
+        'type' => 'list',
+        'options' => [
+            ['text' => 'chunks', 'value' => 'chunks'],
+            ['text' => 'data', 'value' => 'data'],
+            ['text' => 'json', 'value' => 'json'],
+            ['text' => 'sql', 'value' => 'sql'],
+            ['text' => 'ids', 'value' => 'ids'],
+            ['text' => 'serialize', 'value' => 'serialize'],
+        ],
+        'value' => 'chunks',
+    ],
     'fastMode' => [
         'type' => 'combo-boolean',
         'value' => false,
@@ -42,10 +62,11 @@ $tmp = [
     'sortdirTV' => [
         'type' => 'list',
         'options' => [
+            ['text' => 'As &sortdir', 'value' => ''],
             ['text' => 'ASC', 'value' => 'ASC'],
             ['text' => 'DESC', 'value' => 'DESC'],
         ],
-        'value' => 'ASC',
+        'value' => '',
     ],
     'limit' => [
         'type' => 'numberfield',

@@ -17,7 +17,13 @@ if (empty($pageCountVar)) {
     $pageCountVar = 'pageCount';
 }
 if (empty($totalVar)) {
-    $totalVar = 'total';
+    // #48: match the snippet property default (page.total) so the
+    // effective placeholder name does not depend on the call path,
+    // and write it back: the properties are forwarded to the inner
+    // element below, where an empty totalVar would override its
+    // default and leave the total in a placeholder named ''.
+    $totalVar = 'page.total';
+    $scriptProperties['totalVar'] = $totalVar;
 }
 if (empty($page)) {
     $page = 1;
