@@ -96,6 +96,9 @@ $modx->services['pdotools_config'] = $scriptProperties;
 /** @var Paginator $paginator */
 $paginator = $modx->services->get(Paginator::class);
 $paginator->pdoTools->addTime('pdoTools loaded');
+if (isset($scriptProperties['return']) && is_string($scriptProperties['return']) && strtolower($scriptProperties['return']) === 'tpl') {
+    $paginator->pdoTools->warnDeprecatedAlias('tpl', 'chunks', 'pdoPage');
+}
 
 // Script and styles
 if (!$isAjax && !empty($scriptProperties['ajaxMode'])) {

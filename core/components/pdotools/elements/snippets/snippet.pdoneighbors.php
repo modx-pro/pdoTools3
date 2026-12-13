@@ -34,6 +34,9 @@ if (!isset($return)) {
 // Fetch compares return modes case-insensitively; do the same here so
 // &return=`Data`/`JSON` from a tag behave like their lowercase forms.
 $return = strtolower(is_scalar($return) ? (string)$return : 'chunks');
+if ($return === 'tpl') {
+    $pdoFetch->warnDeprecatedAlias('tpl', 'chunks', 'pdoNeighbors');
+}
 
 $class = modResource::class;
 $alias = $modx->getAlias($class);

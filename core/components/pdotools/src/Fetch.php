@@ -47,7 +47,7 @@ class Fetch extends CoreTools
             'totalVar' => 'total',
             'setTotal' => false,
             'tpl' => '',
-            'return' => 'chunks',    // chunks, data, sql or ids
+            'return' => 'chunks',    // chunks (tpl is a deprecated alias), data, json, sql, ids or serialize
 
             'select' => '',
             'leftJoin' => '',
@@ -87,6 +87,74 @@ class Fetch extends CoreTools
         $this->idx = !empty($this->config['offset'])
             ? (int)$this->config['offset'] + $this->config['idx']
             : (int)$this->config['idx'];
+
+        $this->normalizeIncludeTVList();
+    }
+
+
+    /**
+     * Normalize a TV list option (CSV string or array) to a list of names.
+     *
+     * @param mixed $value
+     * @return array
+     */
+    protected function normalizeTVList($value)
+    {
+        if (is_array($value)) {
+            $parts = [];
+            foreach ($value as $item) {
+                if (is_scalar($item) && trim((string)$item) !== '') {
+                    $parts[] = trim((string)$item);
+                }
+            }
+
+            return $parts;
+        }
+        if (is_string($value)) {
+            return array_values(array_filter(array_map('trim', explode(',', $value)), static function ($part) {
+                return $part !== '';
+            }));
+        }
+
+        return [];
+    }
+
+
+    /**
+     * #49: includeTVList is a deprecated alias of includeTVs. Merge both
+     * into a single CSV list in the config: arrays become CSV, a numeric
+     * includeTVs counts as absent (legacy flag), and the alias list is
+     * merged in (deduplicated) instead of being silently dropped whenever
+     * includeTVs is a non-empty string. Called from setConfig() and again
+     * at run() start, so the config() setter path is covered too. The
+     * deprecation warning is only raised for resource classes: for
+     * non-resource classes (e.g. pdoUsers) TVs are unsupported anyway and
+     * the snippet reports that itself.
+     */
+    protected function normalizeIncludeTVList()
+    {
+        $tvList = is_numeric($this->config['includeTVs'] ?? null)
+            ? []
+            : $this->normalizeTVList($this->config['includeTVs'] ?? '');
+        $aliasList = isset($this->config['includeTVList']) ? $this->normalizeTVList($this->config['includeTVList']) : [];
+        if ($aliasList !== []) {
+            $class = $this->config['class'] ?? '';
+            // Live hierarchy check (not the cached ancestry property):
+            // the class config may have been changed through the config()
+            // setter meanwhile. getAncestry() additionally resolves the
+            // legacy short class names ('modResource', package shorts)
+            // that is_a() misses without a global class alias.
+            $isResourceClass = is_string($class) && $class !== '' && (
+                is_a($class, modResource::class, true)
+                || in_array(modResource::class, $this->modx->getAncestry($class) ?: [], true)
+            );
+            if ($isResourceClass) {
+                $this->warnDeprecatedAlias('includeTVList', 'includeTVs', 'Fetch');
+            }
+            $tvList = array_values(array_unique(array_merge($tvList, $aliasList)));
+        }
+        $this->config['includeTVs'] = implode(',', $tvList);
+        unset($this->config['includeTVList']);
     }
 
 
@@ -98,6 +166,27 @@ class Fetch extends CoreTools
      */
     public function run()
     {
+        // #49: normalize the TV-list alias again here so values set via
+        // the config() setter after construction are covered too, and
+        // warn on the deprecated 'tpl' return spelling (unknown modes
+        // fall back to chunks as before, but warn once per value
+        // instead of silently rendering rows in a guessed mode).
+        $this->normalizeIncludeTVList();
+        if (!is_scalar($this->config['return'] ?? null)) {
+            $this->config['return'] = 'chunks';
+        }
+        $returnValue = $this->config['return'] ?? '';
+        $returnMode = strtolower(is_scalar($returnValue) ? (string)$returnValue : '');
+        if ($returnMode === 'tpl') {
+            $this->warnDeprecatedAlias('tpl', 'chunks', 'Fetch return mode');
+        } elseif ($returnMode !== '' && !in_array($returnMode, ['chunks', 'data', 'json', 'sql', 'ids', 'serialize'], true)) {
+            $safeMode = str_replace(["\r", "\n"], ' ', $returnMode);
+            $this->warnOnce(
+                'return:' . $returnMode,
+                '[pdoTools] Fetch: unknown return mode "' . $safeMode . '"; falling back to "chunks"'
+            );
+        }
+
         $this->makeQuery();
         $this->addTVFilters();
         $this->addTVs();
@@ -1330,9 +1419,8 @@ class Fetch extends CoreTools
             trim($this->config['tvPrefix'])
             : '';
 
-        if (!empty($this->config['includeTVList']) && (empty($includeTVs) || is_numeric($includeTVs))) {
-            $this->config['includeTVs'] = $includeTVs = $this->config['includeTVList'];
-        }
+        // #49: the deprecated includeTVList alias was already merged into
+        // includeTVs by setConfig(); nothing to do here anymore.
         if (!empty($this->config['sortbyTV'])) {
             $includeTVs .= empty($includeTVs)
                 ? $this->config['sortbyTV']

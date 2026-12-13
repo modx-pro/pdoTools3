@@ -136,14 +136,27 @@ $modx->services['pdotools_config'] = $scriptProperties;
 $menuBuilder = $modx->services->get(MenuBuilder::class);
 $menuBuilder->pdoTools->addTime('MenuBuilder loaded');
 
+// #49: tplCategoryFolders (with an s) is a deprecated typo alias of the
+// canonical tplCategoryFolder; MenuItemState keeps honoring it.
+if (!empty($scriptProperties['tplCategoryFolders'])) {
+    $menuBuilder->pdoTools->warnDeprecatedAlias('tplCategoryFolders', 'tplCategoryFolder', 'pdoMenu');
+}
+
 $cache = !empty($cache) || (!$modx->user->id && !empty($cacheAnonymous));
-if (empty($scriptProperties['cache_key'])) {
-    $scriptProperties['cache_key'] = 'pdomenu/' . sha1(serialize($scriptProperties));
+// #49: migrate a user cache_key into the canonical cacheKey (it wins
+// when both are given, as getCacheKey() preferred it); only generate
+// the hash when neither spelling was given, so user keys are honored.
+$menuBuilder->pdoTools->normalizeCacheKeyAlias($scriptProperties, 'pdoMenu');
+if (empty($scriptProperties['cacheKey'])) {
+    $scriptProperties['cacheKey'] = 'pdomenu/' . sha1(serialize($scriptProperties));
 }
 
 $output = '';
 $tree = [];
 $returnMode = isset($return) && is_string($return) ? strtolower($return) : '';
+if ($returnMode === 'tpl') {
+    $menuBuilder->pdoTools->warnDeprecatedAlias('tpl', 'chunks', 'pdoMenu');
+}
 if ($returnMode === 'sql') {
     // #126: answer with the Fetch query behind the menu. This runs
     // before any tree building, on the unmutated builder config:

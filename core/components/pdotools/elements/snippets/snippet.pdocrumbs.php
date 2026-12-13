@@ -2,6 +2,7 @@
 
 use ModxPro\PdoTools\Fetch;
 use ModxPro\PdoTools\Support\TemplateFlags;
+use MODX\Revolution\modChunk;
 use MODX\Revolution\modResource;
 use MODX\Revolution\modWebLink;
 
@@ -29,7 +30,12 @@ if ($outputSeparator == '&nbsp;&rarr;&nbsp;' && $direction == 'rtl') {
 $limit = $limit ?: 10;
 
 // For compatibility with BreadCrumb
+$usedMaxCrumbs = false;
 if (!empty($maxCrumbs)) {
+    // #49: maxCrumbs is a deprecated alias of limit (BreadCrumb compat);
+    // it also wins over an explicitly given &limit (baseline priority).
+    $usedMaxCrumbs = true;
+    $pdoFetch->warnDeprecatedAlias('maxCrumbs', 'limit', 'pdoCrumbs');
     $limit = $maxCrumbs;
 }
 // #48: the Fetch query must not re-limit what the normalized $limit
@@ -42,6 +48,9 @@ if (!empty($maxCrumbs)) {
 $scriptProperties['limit'] = 0;
 if (isset($return) && is_string($return)) {
     $return = strtolower($return);
+}
+if (isset($return) && $return === 'tpl') {
+    $pdoFetch->warnDeprecatedAlias('tpl', 'chunks', 'pdoCrumbs');
 }
 if (!empty($containerTpl)) {
     $tplWrapper = $containerTpl;
@@ -107,6 +116,19 @@ if (!empty($customParents)) {
 }
 if (empty($parents)) {
     $parents = $modx->getParentIds($resource->id, $limit, ['context' => $resource->get('context_key')]);
+}
+// Empty segments from string lists (e.g. "1,,2") never count (#49).
+$parents = array_values(array_filter($parents, static function ($parent) {
+    return $parent !== '' && $parent !== null;
+}));
+// #49: the maxCrumbs alias now also bounds explicitly given chains
+// (nearest ancestors kept, list taken nearest-first as getParentIds
+// returns it). Scoped to the alias on purpose: the canonical &limit
+// keeps its baseline behavior for explicit lists (unbounded), so
+// deep explicit chains are not silently truncated by the default 10.
+// The query-side invariant from #48 is untouched.
+if ($usedMaxCrumbs && !empty($parents) && count($parents) > (int)$limit) {
+    $parents = array_slice($parents, 0, (int)$limit);
 }
 if (!empty($showHome)) {
     $parents[] = $siteStart;
@@ -270,6 +292,22 @@ if (!empty($toSeparatePlaceholders)) {
     $output .= $log;
 
     if (!empty($tplWrapper) && (!empty($wrapIfEmpty) || !empty($output))) {
+        // #49: [[+crumbs]] is a deprecated alias of [[+output]] here;
+        // both keys are filled for BC, but warn on the alias use. The
+        // wrapper is usually a chunk name, so its stored content is
+        // checked too (modifiers and the uncacheable form included);
+        // Fenom file wrappers remain undetected (accepted residual).
+        $crumbsAliasPattern = '/\[\[!?\+crumbs(?=[\]:])/';
+        $crumbsAliasUsed = is_string($tplWrapper)
+            && preg_match($crumbsAliasPattern, $tplWrapper) === 1;
+        if (!$crumbsAliasUsed && is_string($tplWrapper)) {
+            $wrapperChunk = $modx->getObject(modChunk::class, ['name' => $tplWrapper]);
+            $wrapperContent = $wrapperChunk ? (string)$wrapperChunk->getContent() : '';
+            $crumbsAliasUsed = preg_match($crumbsAliasPattern, $wrapperContent) === 1;
+        }
+        if ($crumbsAliasUsed) {
+            $pdoFetch->warnDeprecatedAlias('crumbs', 'output', 'pdoCrumbs tplWrapper');
+        }
         $output = $pdoFetch->getChunk($tplWrapper, ['output' => $output, 'crumbs' => $output], $fastMode);
     }
 

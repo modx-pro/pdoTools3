@@ -42,6 +42,9 @@ $scriptProperties['return'] = 'data';
 $modx->services['pdotools_config'] = $scriptProperties;
 $pdoFetch = $modx->services->get(Fetch::class);
 $pdoFetch->addTime('pdoTools loaded');
+if (isset($return) && is_string($return) && strtolower($return) === 'tpl') {
+    $pdoFetch->warnDeprecatedAlias('tpl', 'chunks', 'pdoArchive');
+}
 $rows = $pdoFetch->run();
 
 // Process rows
