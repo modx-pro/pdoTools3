@@ -73,7 +73,12 @@ class Fetch extends CoreTools
             ? implode(',', $pk)
             : $pk;
         if (!isset($this->config['idx']) || !is_numeric($this->config['idx'])) {
-            $this->config['idx'] = 1;
+            // #112: &first defines the starting idx when &idx is not given
+            // explicitly (lexicon: "idx which represents the first resource");
+            // a numeric '0' is a valid value, non-numeric falls back to 1.
+            $this->config['idx'] = isset($this->config['first']) && is_numeric($this->config['first'])
+                ? (int)$this->config['first']
+                : 1;
         }
         $this->idx = !empty($this->config['offset'])
             ? (int)$this->config['offset'] + $this->config['idx']

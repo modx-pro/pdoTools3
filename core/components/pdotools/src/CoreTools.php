@@ -895,10 +895,19 @@ class CoreTools
         $idx = isset($properties['idx']) ? (int)$properties['idx'] : $this->idx++;
         $idx -= (int)$this->config['offset'];
 
-        $first = empty($this->config['first']) ? ((int)$this->config['offset'] + 1) : (int)$this->config['first'];
-        $last = empty($this->config['last'])
-            ? ($this->count + (int)$this->config['offset'])
-            : (int)$this->config['last'];
+        // #112: thresholds are compared in local numbering (global idx
+        // minus offset), so the defaults derive from the effective base
+        // idx rather than offset alone — otherwise tplFirst/tplLast never
+        // match the first/last rendered row when offset or &first is set.
+        $base = isset($this->config['idx']) && is_numeric($this->config['idx'])
+            ? (int)$this->config['idx']
+            : 1;
+        $first = isset($this->config['first']) && is_numeric($this->config['first'])
+            ? (int)$this->config['first']
+            : $base;
+        $last = isset($this->config['last']) && is_numeric($this->config['last'])
+            ? (int)$this->config['last']
+            : $base + $this->count - 1;
 
         $odd = !($idx & 1);
         $resourceTpl = '';
