@@ -54,6 +54,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#51] [pdoTitle] Removed the dead `[[+pageCount]]` (and the dangling `[[%pdopage_from]]` lexeme) from the default `tplPages` template, in both the snippet fallback and the property default: the snippet never supplied pageCount, so the segment rendered as a dangling "from" or a raw tag wherever pdoPage had not already set the placeholder by parser luck. The default pagination segment is now just the page number. Custom `tplPages` may still reference `[[+pageCount]]`; when a `pageCount` placeholder is already set (e.g. pdoPage with its default pageCountVar and empty plPrefix ran earlier in this request) it is passed through explicitly, otherwise the tag is left untouched as before.
 
+- [#52] [pdoArchive] The properties fallback for calls without `$this` (direct programmatic include) loaded the `pdoResources` snippet properties instead of `pdoArchive`'s own, so `additionalPlaceholders` were built by the wrong key list: pdoResources-only keys (e.g. `tplOdd`) never reached the wrapper placeholders and archive-only keys (e.g. `dateFormat`) leaked in. The fallback now reads `pdoArchive`.
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.

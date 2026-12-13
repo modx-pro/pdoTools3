@@ -66,6 +66,46 @@ class SnippetPdoArchiveTest extends ModxTestCase
         }
     }
 
+    public function testProgrammaticIncludeUsesArchivePropertiesFallback(): void
+    {
+        // #52: without $this (direct include), the properties fallback
+        // must load pdoArchive's own list: a pdoResources-only key
+        // (tplOdd) becomes an additional placeholder, an archive-only
+        // key (dateFormat) does not.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_parch52_parent', 0, $template);
+        $child = $this->createResource('Parch52Child', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+
+        try {
+            $includeArchive = static function () use ($parent) {
+                $modx = self::$modx;
+                $scriptProperties = [
+                    'parents' => $parent->get('id'),
+                    'depth' => 0,
+                    'limit' => 0,
+                    'tpl' => '@INLINE [[+pagetitle]];',
+                    // additionalPlaceholders are guaranteed in the
+                    // wrapper channel (merged at render), not in rows.
+                    'tplWrapper' => '@INLINE [[+tplOdd]]|[[+dateFormat]]|[[+output]]',
+                    'tplOdd' => 'MARK52RES',
+                    'dateFormat' => 'MARK52DATE',
+                ];
+
+                return include MODX_CORE_PATH . 'components/pdotools/elements/snippets/snippet.pdoarchive.php';
+            };
+            $out = $includeArchive();
+
+            $this->assertIsString($out);
+            $this->assertStringContainsString('MARK52RES', (string)$out);
+            $this->assertStringNotContainsString('MARK52DATE', (string)$out);
+        } finally {
+            $child->remove();
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
     private function setTvValue(modTemplateVar $tv, modDocument $resource, string $value): void
     {
         $tvValue = self::$modx->getObject(modTemplateVarResource::class, [
