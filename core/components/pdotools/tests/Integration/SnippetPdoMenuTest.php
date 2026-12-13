@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ModxPro\PdoTools\Tests\Integration;
 
+use MODX\Revolution\modDocument;
+
 class SnippetPdoMenuTest extends ModxTestCase
 {
     public function testCachedMenuInWebContext(): void
@@ -19,5 +21,153 @@ class SnippetPdoMenuTest extends ModxTestCase
 
         $this->assertIsString($first);
         $this->assertSame($first, $second);
+    }
+
+    public function testReturnModesApplyToTree(): void
+    {
+        // #126: &return=json|ids|sql|serialize used to render HTML
+        // chunks like the default; they now encode the built tree.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pmenu126_parent', 0, $template);
+        $child1 = $this->createResource('Port126Child1', (int)$parent->get('id'), $template);
+        $grandchild = $this->createResource('Port126Grandchild', (int)$child1->get('id'), $template);
+        $child2 = $this->createResource('Port126Child2', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+        // The menu resolves descendants through the context resource
+        // map built at initialize() time; rebuild it so the new
+        // grandchild is visible (same as in the #72 test).
+        self::$modx->getContext('web')->prepare(true);
+
+        $base = [
+            'parents' => $parent->get('id'),
+        ];
+
+        try {
+            $data = $this->runPdoSnippet('pdoMenu', $base + ['return' => 'data']);
+            $this->assertIsArray($data);
+
+            $json = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'json']);
+            $decoded = json_decode($json, true);
+            $this->assertIsArray($decoded);
+            $this->assertSame(
+                $this->collectTitles($data),
+                $this->collectTitles($decoded)
+            );
+            $this->assertStringNotContainsString('<ul', $json);
+            // The JSON form is the tree, not a flat row list: the
+            // grandchild must be nested under its parent's entry
+            // (top level is reindexed by the snippet merge, nested
+            // children stay keyed by resource id).
+            $this->assertSame((int)$child1->get('id'), (int)$decoded[0]['id']);
+            $this->assertArrayHasKey('children', $decoded[0]);
+            $this->assertArrayHasKey((int)$grandchild->get('id'), $decoded[0]['children']);
+
+            $serialized = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'serialize']);
+            $this->assertSame($data, unserialize($serialized));
+
+            $ids = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'ids']);
+            $expectedIds = implode(',', array_map(
+                static fn (modDocument $r): string => (string)$r->get('id'),
+                [$child1, $grandchild, $child2]
+            ));
+            $this->assertSame($expectedIds, $ids);
+
+            $sql = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'sql']);
+            $this->assertStringContainsStringIgnoringCase('select', $sql);
+            $this->assertStringNotContainsString('<ul', $sql);
+
+            // Case-insensitive mode names, like in Fetch.
+            $jsonUpper = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'JSON']);
+            $this->assertSame($json, $jsonUpper);
+
+            // String modes honor toPlaceholder like other output.
+            $this->runPdoSnippet('pdoMenu', $base + [
+                'return' => 'json',
+                'toPlaceholder' => 'menu126Json',
+            ]);
+            $this->assertSame($json, (string)self::$modx->getPlaceholder('menu126Json'));
+            self::$modx->setPlaceholder('menu126Json', '');
+
+            // sql is stable across miss/hit (no tree-cache involvement).
+            $cachedProps = $base + ['return' => 'sql', 'cache' => 1];
+            $sqlFirst = (string)$this->runPdoSnippet('pdoMenu', $cachedProps);
+            $sqlSecond = (string)$this->runPdoSnippet('pdoMenu', $cachedProps);
+            $this->assertSame($sqlFirst, $sqlSecond);
+            $this->assertSame($sql, $sqlSecond);
+        } finally {
+            foreach ([$grandchild, $child2, $child1, $parent] as $resource) {
+                $resource->remove();
+            }
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
+    public function testReturnModesOnEmptyMenu(): void
+    {
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pmenu126_empty', 0, $template);
+        self::$modx->cacheManager->clearCache();
+
+        try {
+            $this->assertSame('[]', (string)$this->runPdoSnippet('pdoMenu', [
+                'parents' => $parent->get('id'),
+                'return' => 'json',
+            ]));
+            $this->assertSame('a:0:{}', (string)$this->runPdoSnippet('pdoMenu', [
+                'parents' => $parent->get('id'),
+                'return' => 'serialize',
+            ]));
+            $this->assertSame('', (string)$this->runPdoSnippet('pdoMenu', [
+                'parents' => $parent->get('id'),
+                'return' => 'ids',
+            ]));
+            $sql = (string)$this->runPdoSnippet('pdoMenu', [
+                'parents' => $parent->get('id'),
+                'return' => 'sql',
+            ]);
+            $this->assertStringContainsStringIgnoringCase('select', $sql);
+        } finally {
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @return array<int, string>
+     */
+    private function collectTitles(array $nodes): array
+    {
+        $titles = [];
+        foreach ($nodes as $node) {
+            if (is_array($node)) {
+                if (!empty($node['pagetitle'])) {
+                    $titles[] = (string)$node['pagetitle'];
+                }
+                if (!empty($node['children']) && is_array($node['children'])) {
+                    $titles = array_merge($titles, $this->collectTitles($node['children']));
+                }
+            }
+        }
+
+        return $titles;
+    }
+
+    private function createResource(string $pagetitle, int $parent, int $template): modDocument
+    {
+        $resource = self::$modx->newObject(modDocument::class);
+        $resource->fromArray([
+            'pagetitle' => $pagetitle,
+            'alias' => $pagetitle,
+            'parent' => $parent,
+            'template' => $template,
+            'published' => 1,
+            'deleted' => 0,
+            'hidemenu' => 0,
+            'content' => 'test resource ' . $pagetitle,
+        ], '', true, true);
+        $resource->save();
+
+        return $resource;
     }
 }
