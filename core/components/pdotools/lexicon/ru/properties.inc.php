@@ -162,7 +162,7 @@ $_lang['pdotools_prop_tplStart'] = 'Чанк оформления корнево
 $_lang['pdotools_prop_ultimate'] = 'Параметры &top и &topLevel работают как в сниппете UltimateParent. Без &top/&topLevel выбирает самого верхнего предка.';
 $_lang['pdotools_prop_loop'] = 'Закольцевать выводимые страницы. Если нет ссылки на следующую страницу, выводить ссылку на первую и наоборот.';
 
-$_lang['pdotools_prop_countChildren'] = 'Вывести точное количество активных потомков документа в плейсхолдер [[+children]].';
+$_lang['pdotools_prop_countChildren'] = 'Вывести точное количество активных потомков документа на любой глубине вложенности в плейсхолдер [[+children]].';
 
 $_lang['pdotools_prop_ajax'] = 'Включить поддержку ajax запросов.';
 $_lang['pdotools_prop_ajaxMode'] = 'Ajax пагинация "из коробки". Доступны 3 режима: "default", "button" и "scroll".';

@@ -132,6 +132,46 @@ class SnippetPdoMenuTest extends ModxTestCase
         }
     }
 
+    public function testCountChildrenCountsBeyondDepthTen(): void
+    {
+        // #57: &countChildren used the MODX getChildIds() default depth
+        // of 10, undercounting deeper trees. A chain deeper than the
+        // conventional 100-level menu depth must still report the full
+        // descendant count (root: 102 chain nodes + leaf = 103).
+        $template = (int)self::$modx->resource->get('template');
+        $created = [];
+        $parentId = 0;
+        try {
+            $root = $this->createResource('__test_pmenu57_parent', 0, $template);
+            $created[] = $root;
+            $parentId = (int)$root->get('id');
+            for ($i = 1; $i <= 102; $i++) {
+                $node = $this->createResource(sprintf('Port57Chain%02d', $i), $parentId, $template);
+                $created[] = $node;
+                $parentId = (int)$node->get('id');
+            }
+            $created[] = $this->createResource('Port57Leaf', $parentId, $template);
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+
+            $out = (string)$this->runPdoSnippet('pdoMenu', [
+                'parents' => 0,
+                'countChildren' => 1,
+                'tpl' => '@INLINE [[+pagetitle]]=[[+children]];[[+wrapper]]',
+            ]);
+
+            $this->assertStringContainsString('__test_pmenu57_parent=103', $out);
+            $this->assertStringContainsString('Port57Chain01=102', $out);
+            $this->assertStringContainsString('Port57Leaf=0', $out);
+        } finally {
+            foreach (array_reverse($created) as $resource) {
+                $resource->remove();
+            }
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+        }
+    }
+
     /**
      * @param array<mixed> $nodes
      * @return array<int, string>

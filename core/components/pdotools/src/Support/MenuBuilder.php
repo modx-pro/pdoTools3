@@ -156,7 +156,11 @@ class MenuBuilder
         }
 
         if (!empty($this->pdoTools->config('countChildren'))) {
-            if ($ids = $this->modx->getChildIds($row['id'])) {
+            // #57: explicit unbounded depth — the MODX default of 10
+            // silently undercounted descendants of deeper trees. The
+            // recursion walks resourceMap edges and stops at leaves,
+            // so PHP_INT_MAX is exact for any valid tree.
+            if ($ids = $this->modx->getChildIds($row['id'], PHP_INT_MAX)) {
                 $tstart = microtime(true);
                 $count = $this->modx->getCount(modResource::class, [
                     'id:IN' => $ids,
