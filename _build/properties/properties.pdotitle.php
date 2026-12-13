@@ -38,7 +38,7 @@ $tmp = [
 
     'tplPages' => [
         'type' => 'textfield',
-        'value' => '@INLINE [[%pdopage_page]] [[+page]] [[%pdopage_from]] [[+pageCount]]',
+        'value' => '@INLINE [[%pdopage_page]] [[+page]]',
     ],
     'pageVarKey' => [
         'type' => 'textfield',

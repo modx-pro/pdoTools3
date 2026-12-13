@@ -19,7 +19,12 @@ if (!isset($queryVarKey)) {
     $queryVarKey = 'query';
 }
 if (empty($tplPages)) {
-    $tplPages = '@INLINE [[%pdopage_page]] [[+page]] [[%pdopage_from]] [[+pageCount]]';
+    // #51: no [[+pageCount]] here — this snippet has no listing
+    // total/limit context to compute it from (pdoPage does, from its
+    // inner element's total placeholder), so the default segment is
+    // just the page number. Custom templates may still reference
+    // [[+pageCount]]; an existing placeholder is passed through below.
+    $tplPages = '@INLINE [[%pdopage_page]] [[+page]]';
 }
 if (empty($tplSearch)) {
     $tplSearch = '@INLINE «[[+mse2_query]]»';
@@ -65,9 +70,19 @@ $title[] = $pagetitle;
 
 // Add pagination if exists
 if (!empty($_GET[$pageVarKey]) && !empty($tplPages)) {
-    $title[] = $pdoTools->getChunk($tplPages, [
+    $pagesProps = [
         'page' => (int)$_GET[$pageVarKey],
-    ]);
+    ];
+    // #51: pass an already-set pageCount placeholder through for custom
+    // templates (e.g. pdoPage with its default pageCountVar and empty
+    // plPrefix already ran earlier in this request). Absent stays
+    // absent — the tag is left untouched, preserving the previous
+    // parser behavior exactly.
+    $existingPageCount = $modx->getPlaceholder('pageCount');
+    if ($existingPageCount !== null) {
+        $pagesProps['pageCount'] = $existingPageCount;
+    }
+    $title[] = $pdoTools->getChunk($tplPages, $pagesProps);
 }
 
 // Add parents
