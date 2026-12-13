@@ -172,6 +172,53 @@ class SnippetPdoMenuTest extends ModxTestCase
         }
     }
 
+    public function testWrapperClassesOmitEmptyAttribute(): void
+    {
+        // #58: [[+classes]] at wrappers must follow the row rule — an
+        // empty class list yields no attribute at all, not class="".
+        // The middle sibling row has no classes at all and pins the
+        // row side of the same helper.
+        $template = (int)self::$modx->resource->get('template');
+        $created = [];
+
+        try {
+            $parent = $this->createResource('__test_pmenu58_parent', 0, $template);
+            $created[] = $parent;
+            $child = $this->createResource('Port58Child', (int)$parent->get('id'), $template);
+            $created[] = $child;
+            $created[] = $this->createResource('Port58Grandchild', (int)$child->get('id'), $template);
+            $created[] = $this->createResource('Port58Middle', (int)$parent->get('id'), $template);
+            $created[] = $this->createResource('Port58Child2', (int)$parent->get('id'), $template);
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+
+            $tpl = '@INLINE [[+pagetitle]];[[+wrapper]]<span[[+classes]]></span>';
+            $out = (string)$this->runPdoSnippet('pdoMenu', [
+                'parents' => (int)$parent->get('id'),
+                'tpl' => $tpl,
+            ]);
+            $this->assertStringNotContainsString('class=""', $out);
+            $this->assertStringContainsString('<ul>', $out);
+            $this->assertStringContainsString('<span class="first">', $out);
+            $this->assertStringContainsString('<span>', $out);
+
+            $out = (string)$this->runPdoSnippet('pdoMenu', [
+                'parents' => (int)$parent->get('id'),
+                'tpl' => $tpl,
+                'outerClass' => 'outer58',
+                'innerClass' => 'inner58',
+            ]);
+            $this->assertStringContainsString('<ul class="outer58">', $out);
+            $this->assertStringContainsString('<ul class="inner58">', $out);
+        } finally {
+            foreach (array_reverse($created) as $resource) {
+                $resource->remove();
+            }
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+        }
+    }
+
     /**
      * @param array<mixed> $nodes
      * @return array<int, string>
