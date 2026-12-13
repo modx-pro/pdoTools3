@@ -263,17 +263,19 @@ if (!empty($setMeta)) {
     $canurl = $paginator->pdoTools->config('scheme') !== 'full'
         ? $paginator->getCanonicalUrl($url)
         : $url;
-    $modx->regClientStartupHTMLBlock('<link rel="canonical" href="' . $canurl . '"/>');
+    // #128: void <link> elements are emitted without the trailing
+    // slash (a W3C validator warning in HTML output).
+    $modx->regClientStartupHTMLBlock('<link rel="canonical" href="' . $canurl . '">');
     if ($data[$pageVarKey] > 1) {
         $prevUrl = $paginator->makePageLink($canurl, $data[$pageVarKey] - 1);
         $modx->regClientStartupHTMLBlock(
-            '<link rel="prev" href="' . $prevUrl . '"/>'
+            '<link rel="prev" href="' . $prevUrl . '">'
         );
     }
     if ($data[$pageVarKey] < $data[$pageCountVar]) {
         $nextUrl = $paginator->makePageLink($canurl, $data[$pageVarKey] + 1);
         $modx->regClientStartupHTMLBlock(
-            '<link rel="next" href="' . $nextUrl . '"/>'
+            '<link rel="next" href="' . $nextUrl . '">'
         );
     }
 }
