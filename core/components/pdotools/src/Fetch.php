@@ -1234,6 +1234,19 @@ class Fetch extends CoreTools
         $time = microtime(true);
         $alias = $this->modx->getAlias($this->config['class']);
         $tmp = $this->config['sortby'];
+        // #63: one validated config direction shared by the PK fallback,
+        // the single-field fallback, the sortbyTV fallback and list-form
+        // entries below (the loop variable $sortdir shadows the config
+        // key inside the loop). An empty/null config direction stays
+        // empty ("append nothing") so composite string forms carrying
+        // their own per-part directions keep working; garbage strings
+        // and non-strings normalize to ASC instead of reaching
+        // strtoupper().
+        $rawSortDir = $this->config['sortdir'] ?? null;
+        $upperSortDir = is_string($rawSortDir) ? strtoupper($rawSortDir) : null;
+        $defaultSortDir = $rawSortDir === null
+            ? ''
+            : ($upperSortDir !== null && in_array($upperSortDir, ['ASC', 'DESC', ''], true) ? $upperSortDir : 'ASC');
         if (empty($tmp) || (is_string($tmp) && in_array(strtolower($tmp), ['resources', 'ids']))) {
             $resources = $alias . '.' . $this->pk . ':IN';
             // #129: addTVFilters() may have nested the user where one
@@ -1265,23 +1278,45 @@ class Fetch extends CoreTools
                 ];
             } else {
                 $tmp = [
-                    $alias . '.' . $this->pk => !empty($this->config['sortdir'])
-                        ? $this->config['sortdir']
-                        : 'ASC',
+                    // The synthesized PK fallback always carries an
+                    // explicit direction (pinned since #129) — unlike
+                    // pass-through forms where '' means "append nothing".
+                    $alias . '.' . $this->pk => $defaultSortDir !== '' ? $defaultSortDir : 'ASC',
                 ];
             }
         } elseif (is_string($tmp)) {
-            $tmp = $tmp[0] === '{' || $tmp[0] === '['
-                ? json_decode($tmp, true)
-                : [$tmp => $this->config['sortdir']];
+            if ($tmp[0] === '{' || $tmp[0] === '[') {
+                $decoded = json_decode($tmp, true);
+                // #63: malformed or empty JSON must not fall through as
+                // null/[] into replaceTVCondition() (silently unsorted);
+                // treat the raw string as a single sort field (the
+                // field validation below then applies).
+                $tmp = is_array($decoded) && $decoded !== [] ? $decoded : [$tmp => $defaultSortDir];
+            } else {
+                $tmp = [$tmp => $defaultSortDir];
+            }
         }
-        if (!empty($this->config['sortbyTV']) && !array_key_exists($this->config['sortbyTV'], $tmp)) {
+        // #63: in list form the TV field lives in a value, not a key —
+        // check both (values may carry a trailing direction or backticks)
+        // so sortbyTV is not appended twice.
+        $sortbyTVAlreadyPresent = false;
+        if (!empty($this->config['sortbyTV'])) {
+            $normalizedListValues = [];
+            foreach ($tmp as $listValue) {
+                if (!is_string($listValue)) {
+                    continue;
+                }
+                foreach (explode(',', $listValue) as $listPart) {
+                    $normalizedListValues[] = trim(str_replace('`', '', preg_replace('/\s+(ASC|DESC)$/i', '', trim($listPart)) ?? $listPart));
+                }
+            }
+            $sortbyTVAlreadyPresent = array_key_exists($this->config['sortbyTV'], $tmp)
+                || in_array($this->config['sortbyTV'], $normalizedListValues, true);
+        }
+        if (!empty($this->config['sortbyTV']) && !$sortbyTVAlreadyPresent) {
             $tmp2[$this->config['sortbyTV']] = !empty($this->config['sortdirTV'])
                 ? $this->config['sortdirTV']
-                : (!empty($this->config['sortdir'])
-                    ? $this->config['sortdir']
-                    : 'ASC'
-                );
+                : $defaultSortDir;
             $tmp = array_merge($tmp2, $tmp);
             if (!empty($this->config['sortbyTVType'])) {
                 $tv = strtolower($this->config['sortbyTV']);
@@ -1297,6 +1332,45 @@ class Fetch extends CoreTools
         $fieldsLower = array_change_key_case($fields, CASE_LOWER);
         $sorts = $this->replaceTVCondition($tmp);
         foreach ($sorts as $sortby => $sortdir) {
+            // #63: a list-form entry (numeric key, string value) names
+            // the field; the direction comes from &sortdir. A
+            // non-string direction (array-of-objects form) is rejected
+            // with a warning instead of a TypeError at strtoupper().
+            if (is_numeric($sortby) && is_string($sortdir)) {
+                $sortby = $sortdir;
+                $sortdir = $defaultSortDir;
+                if (strpos($sortby, ',') !== false) {
+                    // Composite element ("id DESC, username ASC"): keep
+                    // the per-part directions as-is (the #118 branch
+                    // below preserves them). Append nothing after the
+                    // whole column only when its last part already
+                    // carries a direction; otherwise the config
+                    // direction applies to that last part.
+                    if (preg_match('/\s+(ASC|DESC)\s*$/i', $sortby) === 1) {
+                        $sortdir = '';
+                    }
+                } elseif (preg_match('/^(.*?)\s+(ASC|DESC)$/i', trim($sortby), $embeddedMatch) === 1
+                    && trim($embeddedMatch[1]) !== ''
+                ) {
+                    // An embedded trailing direction ("id DESC") wins
+                    // over the config direction and is stripped from
+                    // the field name, so it is not applied twice.
+                    $sortby = trim($embeddedMatch[1]);
+                    $sortdir = strtoupper($embeddedMatch[2]);
+                }
+            } elseif (!is_string($sortdir)) {
+                // Name the rejected field when the element carries one
+                // (array-of-objects form), not just its numeric index.
+                $offending = is_array($sortdir) && $sortdir !== []
+                    ? (string)array_key_first($sortdir)
+                    : (string)$sortby;
+                $this->warnOnce(
+                    'sortby-direction:' . $offending,
+                    '[pdoTools] Fetch: invalid sort direction (' . gettype($sortdir) . ') for sortby "' . str_replace(["\r", "\n"], ' ', $offending) . '"; element skipped'
+                );
+                continue;
+            }
+            $sortby = (string)$sortby;
             if (preg_match_all('#`TV(.*?)`#', $sortby, $matches)) {
                 foreach ($matches[1] as $tv) {
                     if (array_key_exists($tv, $this->config['tvsJoin'])) {
