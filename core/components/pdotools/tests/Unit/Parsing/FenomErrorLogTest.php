@@ -60,6 +60,28 @@ class FenomErrorLogTest extends TestCase
         self::assertStringContainsString("'chunk': leading '!' in '!missingChunk134'", $warnings[1]['message']);
     }
 
+    public function testNonStringModifierNameDoesNotWarn(): void
+    {
+        // #134: the guard only fires for string names; an integer
+        // argument must pass through without a warning (and without
+        // a TypeError from the prefix check).
+        $this->fenom()->process([
+            'content' => '{123 | snippet}',
+            'binding' => 'modchunk',
+            'origin' => '',
+            'id' => 25,
+            'name' => 'tpl.bang.intarg',
+            'elementName' => 'tpl.bang.intarg',
+        ]);
+
+        $warnings = array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_WARN
+                && str_contains((string)($l['message'] ?? ''), "leading '!'")
+        );
+        self::assertCount(0, $warnings);
+    }
+
     public function testProcessFileOriginUsesCanonicalFileLabel(): void
     {
         $file = rtrim(str_replace('\\', '/', MODX_CORE_PATH), '/') . '/elements/chunks/item.tpl';
