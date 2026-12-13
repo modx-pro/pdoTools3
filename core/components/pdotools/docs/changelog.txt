@@ -60,6 +60,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#57] [pdoMenu] `&countChildren` now counts descendants at any nesting depth: the count passes an explicit unbounded depth to `modX::getChildIds()` instead of silently inheriting the core default of 10, which undercounted trees deeper than 10 levels. The property description now says the count is exact at any depth The per-row count itself is unchanged (one `getCount` per rendered container row; leaves stay free), and the unbounded walk assumes a valid tree — a parent cycle in the DB can loop any tree walk, this one included.
 
+- [#58] [pdoMenu] The `[[+classes]]` placeholder at the `tplOuter`/`tplInner` wrappers now follows the same rule as rows: an empty wrapper class yields an empty string instead of `class=""` in the markup (the default outer template rendered `<ul class="">`). All three assembly sites share one `classAttribute()` helper.
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.

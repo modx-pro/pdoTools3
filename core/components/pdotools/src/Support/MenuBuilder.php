@@ -74,6 +74,23 @@ class MenuBuilder
 
 
     /**
+     * Build the leading-space class attribute fragment for [[+classes]]:
+     * a non-empty class list yields ` class="..."`, an empty one yields
+     * an empty string (no attribute at all) — uniformly for rows and
+     * both wrappers (#58).
+     *
+     * @param mixed $class
+     * @return string
+     */
+    protected function classAttribute($class): string
+    {
+        $class = (string)$class;
+
+        return $class !== '' ? ' class="' . $class . '"' : '';
+    }
+
+
+    /**
      * Gets tree of resources and template it
      *
      * @param array $tree
@@ -111,7 +128,7 @@ class MenuBuilder
             $pls = $this->addWayFinderPlaceholders(
                 [
                     'wrapper' => $output,
-                    'classes' => ' class="' . $this->pdoTools->config('outerClass') . '"',
+                    'classes' => $this->classAttribute($this->pdoTools->config('outerClass')),
                     'classNames' => $this->pdoTools->config('outerClass'),
                     'classnames' => $this->pdoTools->config('outerClass'),
                     'level' => $this->level,
@@ -179,7 +196,7 @@ class MenuBuilder
         if (!empty($children)) {
             $pls = $this->addWayFinderPlaceholders([
                 'wrapper' => $children,
-                'classes' => ' class="' . $this->pdoTools->config('innerClass') . '"',
+                'classes' => $this->classAttribute($this->pdoTools->config('innerClass')),
                 'classNames' => $this->pdoTools->config('innerClass'),
                 'classnames' => $this->pdoTools->config('innerClass'),
                 'level' => $this->level,
@@ -196,12 +213,8 @@ class MenuBuilder
 
         $state = $this->itemState($row);
         $classes = $state->classes();
-        if (!empty($classes)) {
-            $row['classNames'] = $row['classnames'] = $classes;
-            $row['classes'] = ' class="' . $classes . '"';
-        } else {
-            $row['classNames'] = $row['classnames'] = $row['classes'] = '';
-        }
+        $row['classNames'] = $row['classnames'] = $classes;
+        $row['classes'] = $this->classAttribute($classes);
 
         if (!empty($this->pdoTools->config('useWeblinkUrl')) && !empty($row['class_key']) && isset($row['content']) && $row['content'] !== '' && $row['class_key'] === modWebLink::class) {
             unset($row['context_key']);
