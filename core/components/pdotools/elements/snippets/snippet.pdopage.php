@@ -230,6 +230,27 @@ if ($isAjax) {
         unset($data[$totalVar]);
     }
 
+    // #117: in the append ajax modes (button/scroll) pages loaded via
+    // ajax are appended to the previous page output by the client, so
+    // the payload of pages after the first must start with the same
+    // separator Fetch::run() puts between rows. The effective
+    // separator mirrors the stock Fetch element default ("\n") when
+    // the caller did not pass one; an explicitly empty separator
+    // stays empty. Only this ajax copy is prefixed (the cached
+    // payload keeps the plain output), replace modes and direct
+    // non-ajax rendering are untouched. The prefix goes before tag
+    // processing below so a separator containing tags is handled the
+    // same way as the separators inside the page.
+    if ($page > 1 && in_array($scriptProperties['ajaxMode'] ?? '', ['button', 'scroll'], true)) {
+        $separator = $scriptProperties['outputSeparator'] ?? "\n";
+        if (!is_string($separator)) {
+            $separator = is_scalar($separator) ? (string)$separator : '';
+        }
+        if ($separator !== '' && is_string($data['output']) && $data['output'] !== '') {
+            $data['output'] = $separator . $data['output'];
+        }
+    }
+
     $maxIterations = (integer)$modx->getOption('parser_max_iterations', null, 10);
     $modx->getParser()->processElementTags('', $data['output'], false, false, '[[', ']]', [], $maxIterations);
     $modx->getParser()->processElementTags('', $data['output'], true, true, '[[', ']]', [], $maxIterations);
