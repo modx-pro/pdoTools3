@@ -122,4 +122,118 @@ class TvFiltersBareValueTest extends TestCase
 
         $this->assertSame('tvA', $fetch->config('includeTVs'));
     }
+
+    public function testArrayWhereIsKeptAndGroupedWithTvConditions(): void
+    {
+        // #129: array-form where must survive addTVFilters(), grouped
+        // as its own AND branch ahead of the TV conditions.
+        $this->assertSame(
+            [['id' => 5], "tvA LIKE 'x'"],
+            $this->whereFor(['where' => ['id' => 5], 'tvFilters' => 'tvA==x'])
+        );
+    }
+
+    public function testBareStringWhereIsKeptAndGroupedWithTvConditions(): void
+    {
+        $this->assertSame(
+            [['modResource.published=1'], "tvA LIKE 'x'"],
+            $this->whereFor(['where' => 'modResource.published=1', 'tvFilters' => 'tvA==x'])
+        );
+    }
+
+    public function testJsonWhereIsDecodedAndGroupedWithTvConditions(): void
+    {
+        $this->assertSame(
+            [['id' => 5], "tvA LIKE 'x'"],
+            $this->whereFor(['where' => '{"id":5}', 'tvFilters' => 'tvA==x'])
+        );
+    }
+
+    public function testArrayWhereSurvivesWhenNoTvConditionsProduced(): void
+    {
+        // Bare tvFilters without includeTVs produces no condition;
+        // the user where must stay flat and untouched.
+        $this->assertSame(
+            ['id' => 5],
+            $this->whereFor(['where' => ['id' => 5], 'tvFilters' => 'needle'])
+        );
+    }
+
+    public function testAddWhereDecodesJsonWhereAndHaving(): void
+    {
+        // #129: addWhere()/having share decodeConditionValue() with
+        // addTVFilters(); JSON forms must decode identically there.
+        $fetch = new Fetch($this->modx, [
+            'class' => 'modResource',
+            'where' => '{"published":1}',
+            'having' => '{"published":1}',
+        ]);
+        $captured = new class {
+            /** @var mixed */
+            public $where;
+
+            /** @var mixed */
+            public $having;
+
+            public function where($conditions)
+            {
+                $this->where = $conditions;
+
+                return $this;
+            }
+
+            public function having($conditions)
+            {
+                $this->having = $conditions;
+
+                return $this;
+            }
+        };
+        $property = new \ReflectionProperty(Fetch::class, 'query');
+        $property->setAccessible(true);
+        $property->setValue($fetch, $captured);
+
+        $fetch->addWhere();
+
+        $this->assertSame(['published' => 1], $captured->where);
+        $this->assertSame(['published' => 1], $captured->having);
+    }
+
+    public function testAdditionalConditionsRespectsGroupedRawWhere(): void
+    {
+        // #129: a raw published condition nested by addTVFilters()
+        // grouping must still suppress the showUnpublished default
+        // instead of gaining a contradictory published=1.
+        $fetch = new Fetch($this->modx, [
+            'class' => 'modResource',
+            'showUnpublished' => 0,
+            'depth' => 0,
+            'context' => 'web',
+        ]);
+        // The stub modx reports short-name ancestry; the gate checks
+        // the FQCN, so align it like a real setConfig() would.
+        $ancestry = new \ReflectionProperty(Fetch::class, 'ancestry');
+        $ancestry->setAccessible(true);
+        $ancestry->setValue($fetch, ['MODX\\Revolution\\modResource']);
+
+        // The published default is suppressed in all three forms; the
+        // context default is still added by additionalConditions().
+        $groupedRaw = $fetch->additionalConditions([['modResource.published=0']]);
+        $this->assertSame(
+            [['modResource.published=0'], 'modResource.context_key' => 'web'],
+            $groupedRaw
+        );
+
+        $flatRaw = $fetch->additionalConditions(['modResource.published=0']);
+        $this->assertSame(
+            ['modResource.published=0', 'modResource.context_key' => 'web'],
+            $flatRaw
+        );
+
+        $nestedAssoc = $fetch->additionalConditions([[ 'modResource.published' => 0 ]]);
+        $this->assertSame(
+            [[ 'modResource.published' => 0 ], 'modResource.context_key' => 'web'],
+            $nestedAssoc
+        );
+    }
 }

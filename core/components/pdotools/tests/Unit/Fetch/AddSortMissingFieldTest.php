@@ -173,6 +173,34 @@ class AddSortMissingFieldTest extends TestCase
         $this->assertSame('pagetitle + 0', $sorts[0]['column']);
     }
 
+    public function testGroupedInListStillDrivesFieldOrdering(): void
+    {
+        // #129: addTVFilters() may nest the user where one level down;
+        // the FIELD() ordering for sortby=resources/ids must still
+        // find the :IN list there instead of degrading to PK ASC.
+        $sorts = $this->capturedSorts([
+            'class' => modResource::class,
+            'sortby' => '',
+            'where' => [['modResource.id:IN' => [3, 1, 2]]],
+        ]);
+
+        $this->assertStringContainsString("FIELD(`modResource`.`id`,'3','1','2')", $sorts[0]['column']);
+    }
+
+    public function testGroupedWhereWithoutInListFallsBackToPk(): void
+    {
+        // #129: grouped where without any :IN key — the recursive
+        // finder misses everywhere and ordering degrades to PK ASC.
+        $sorts = $this->capturedSorts([
+            'class' => modResource::class,
+            'sortby' => '',
+            'where' => [['pagetitle' => 'x']],
+        ]);
+
+        $this->assertSame('modResource.id', $sorts[0]['column']);
+        $this->assertSame('ASC', $sorts[0]['direction']);
+    }
+
     public function testResourceDefaultFieldUnchanged(): void
     {
         $sorts = $this->capturedSorts([
