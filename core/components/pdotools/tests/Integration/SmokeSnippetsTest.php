@@ -389,11 +389,15 @@ class SmokeSnippetsTest extends ModxTestCase
         ]);
         $this->assertStringContainsString('SmokeChildA|2024-01-15 13:45;', $out);
 
-        // Custom outer wrapper + limit window.
+        // Custom outer wrapper + limit window. Explicit sort: all
+        // children share one createdon second, so the default
+        // createdon order is not deterministic under LIMIT.
         $out = (string)$this->runPdoSnippet('pdoArchive', [
             'parents' => $this->parentId,
             'depth' => 0,
             'limit' => 2,
+            'sortby' => 'pagetitle',
+            'sortdir' => 'ASC',
             'tpl' => '@INLINE [[+pagetitle]];',
             'tplWrapper' => '@INLINE WRAP[[+output]]',
         ]);
