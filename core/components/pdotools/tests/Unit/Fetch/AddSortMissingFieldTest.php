@@ -187,6 +187,20 @@ class AddSortMissingFieldTest extends TestCase
         $this->assertStringContainsString("FIELD(`modResource`.`id`,'3','1','2')", $sorts[0]['column']);
     }
 
+    public function testGroupedWhereWithoutInListFallsBackToPk(): void
+    {
+        // #129: grouped where without any :IN key — the recursive
+        // finder misses everywhere and ordering degrades to PK ASC.
+        $sorts = $this->capturedSorts([
+            'class' => modResource::class,
+            'sortby' => '',
+            'where' => [['pagetitle' => 'x']],
+        ]);
+
+        $this->assertSame('modResource.id', $sorts[0]['column']);
+        $this->assertSame('ASC', $sorts[0]['direction']);
+    }
+
     public function testResourceDefaultFieldUnchanged(): void
     {
         $sorts = $this->capturedSorts([
