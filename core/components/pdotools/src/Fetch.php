@@ -352,6 +352,23 @@ class Fetch extends CoreTools
 
 
     /**
+     * Normalize a condition value (where/having) given as array,
+     * JSON string or bare condition into an array (#129).
+     *
+     * @param mixed $value
+     * @return array
+     */
+    protected function decodeConditionValue($value)
+    {
+        if (is_string($value) && $value !== '' && ($value[0] === '{' || $value[0] === '[')) {
+            $value = json_decode($value, true);
+        }
+
+        return is_array($value) ? $value : [$value];
+    }
+
+
+    /**
      * Adds where and having conditions
      */
     public function addWhere()
@@ -359,14 +376,7 @@ class Fetch extends CoreTools
         $time = microtime(true);
         $where = [];
         if (!empty($this->config['where'])) {
-            $tmp = $this->config['where'];
-            if (is_string($tmp) && ($tmp[0] === '{' || $tmp[0] === '[')) {
-                $tmp = json_decode($tmp, true);
-            }
-            if (!is_array($tmp)) {
-                $tmp = [$tmp];
-            }
-            $where = $this->replaceTVCondition($tmp);
+            $where = $this->replaceTVCondition($this->decodeConditionValue($this->config['where']));
         }
         $where = $this->additionalConditions($where);
         if (!empty($where)) {
@@ -376,14 +386,7 @@ class Fetch extends CoreTools
         }
         $time = microtime(true);
         if (!empty($this->config['having'])) {
-            $tmp = $this->config['having'];
-            if (is_string($tmp) && ($tmp[0] === '{' || $tmp[0] === '[')) {
-                $tmp = json_decode($tmp, true);
-            }
-            if (!is_array($tmp)) {
-                $tmp = [$tmp];
-            }
-            $having = $this->replaceTVCondition($tmp);
+            $having = $this->replaceTVCondition($this->decodeConditionValue($this->config['having']));
             $this->query->having($having);
             $havingLog = json_encode($having);
             $this->addTime('Added having condition: ' . ($havingLog !== false ? $havingLog : print_r($having, true)) . ' ', microtime(true) - $time);
@@ -1144,10 +1147,32 @@ class Fetch extends CoreTools
         $tmp = $this->config['sortby'];
         if (empty($tmp) || (is_string($tmp) && in_array(strtolower($tmp), ['resources', 'ids']))) {
             $resources = $alias . '.' . $this->pk . ':IN';
-            if (!empty($this->config['where'][$resources])) {
+            // #129: addTVFilters() may have nested the user where one
+            // level down when grouping it with TV conditions — look
+            // for the IN list recursively so FIELD() ordering survives.
+            $inList = $this->config['where'][$resources] ?? null;
+            if ($inList === null && is_array($this->config['where'] ?? null)) {
+                $findInList = static function ($conditions) use (&$findInList, $resources) {
+                    foreach ((array)$conditions as $k => $v) {
+                        if ($k === $resources) {
+                            return $v;
+                        }
+                        if (is_array($v)) {
+                            $found = $findInList($v);
+                            if ($found !== null) {
+                                return $found;
+                            }
+                        }
+                    }
+
+                    return null;
+                };
+                $inList = $findInList($this->config['where']);
+            }
+            if (!empty($inList)) {
                 $tmp = [
                     'FIELD(`' . $alias . '`.`' . $this->pk . '`,\'' . implode('\',\'',
-                        $this->config['where'][$resources]) . '\')' => '',
+                        $inList) . '\')' => '',
                 ];
             } else {
                 $tmp = [
@@ -1490,34 +1515,29 @@ class Fetch extends CoreTools
             'context' => 'context_key',
         ];
 
-        // Exclude parameters that may already have been processed
+        // Exclude parameters that may already have been processed.
+        // #129: the scan recurses into numeric groups, because
+        // addTVFilters() may have nested the user where one level
+        // down — raw conditions there must still suppress the
+        // corresponding default instead of gaining a contradictory AND.
+        $containsCondition = static function ($conditions, $field) use ($alias, &$containsCondition): bool {
+            foreach ((array)$conditions as $k => $v) {
+                if (is_string($k) && (strpos($k, $field) === 0 || strpos($k, $alias . '.' . $field) !== false)) {
+                    return true;
+                }
+                if (is_array($v) && $containsCondition($v, $field)) {
+                    return true;
+                }
+                if (is_numeric($k) && is_string($v) && strpos($v, $alias) !== false && preg_match('/\b' . $field . '\b/i', $v)) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
         foreach ($params as $param => $field) {
-            $found = false;
-            if (isset($config[$param])) {
-                foreach ($where as $k => $v) {
-                    // Usual condition
-                    if (!is_numeric($k) && strpos($k, $field) === 0 || strpos($k, $alias . '.' . $field) !== false) {
-                        $found = true;
-                        break;
-                    } // Array of conditions
-                    elseif (is_numeric($k) && is_array($v)) {
-                        foreach ($v as $k2 => $v2) {
-                            if (strpos($k2, $field) === 0 || strpos($k2, $alias . '.' . $field) !== false) {
-                                $found = true;
-                                break(2);
-                            }
-                        }
-                    } // Raw SQL string
-                    elseif (is_numeric($k) && strpos($v, $alias) !== false && preg_match('/\b' . $field . '\b/i', $v)) {
-                        $found = true;
-                        break;
-                    }
-                }
-                if ($found) {
-                    unset($params[$param]);
-                } else {
-                    $params[$param] = $config[$param];
-                }
+            if (isset($config[$param]) && !$containsCondition($where, $field)) {
+                $params[$param] = $config[$param];
             } else {
                 unset($params[$param]);
             }
@@ -1760,16 +1780,12 @@ class Fetch extends CoreTools
             $includeTVs,
             static fn($tv) => $tv !== ''
         )));
-        $where = [];
-        if (!empty($this->config['where'])) {
-            $tmp = $this->config['where'];
-            if (is_string($tmp) && ($tmp[0] == '{' || $tmp[0] == '[')) {
-                $where = json_decode($tmp, true);
-            }
-            if (!is_array($where)) {
-                $where = [$where];
-            }
-        }
+        // #129: every where form reaches addTVFilters() intact via the
+        // shared decoder; previously an array-form where was dropped
+        // here and replaced by the TV conditions only.
+        $where = !empty($this->config['where'])
+            ? $this->decodeConditionValue($this->config['where'])
+            : [];
 
         $conditions = [];
         foreach ($tvFilters as $tvFilter) {
@@ -1817,10 +1833,18 @@ class Fetch extends CoreTools
                 $conditions[] = implode(' AND ', $condition);
             }
         }
+        $tvWhere = [];
         if (count($conditions) > 1) {
-            $where[] = '((' . implode(') OR (', $conditions) . '))';
+            $tvWhere[] = '((' . implode(') OR (', $conditions) . '))';
         } elseif (!empty($conditions)) {
-            $where[] = $conditions[0];
+            $tvWhere[] = $conditions[0];
+        }
+        if (!empty($tvWhere)) {
+            // #129: keep the user where as its own AND group when TV
+            // conditions are appended. Appending flat entries to a
+            // flat OR chain would bind them to the last OR branch
+            // only (SQL AND precedence over OR).
+            $where = !empty($where) ? array_merge([$where], $tvWhere) : $tvWhere;
         }
 
         $this->config['includeTVs'] = implode(',', $includeTVs);

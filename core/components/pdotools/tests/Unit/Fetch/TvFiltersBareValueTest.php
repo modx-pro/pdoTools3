@@ -122,4 +122,40 @@ class TvFiltersBareValueTest extends TestCase
 
         $this->assertSame('tvA', $fetch->config('includeTVs'));
     }
+
+    public function testArrayWhereIsKeptAndGroupedWithTvConditions(): void
+    {
+        // #129: array-form where must survive addTVFilters(), grouped
+        // as its own AND branch ahead of the TV conditions.
+        $this->assertSame(
+            [['id' => 5], "tvA LIKE 'x'"],
+            $this->whereFor(['where' => ['id' => 5], 'tvFilters' => 'tvA==x'])
+        );
+    }
+
+    public function testBareStringWhereIsKeptAndGroupedWithTvConditions(): void
+    {
+        $this->assertSame(
+            [['modResource.published=1'], "tvA LIKE 'x'"],
+            $this->whereFor(['where' => 'modResource.published=1', 'tvFilters' => 'tvA==x'])
+        );
+    }
+
+    public function testJsonWhereIsDecodedAndGroupedWithTvConditions(): void
+    {
+        $this->assertSame(
+            [['id' => 5], "tvA LIKE 'x'"],
+            $this->whereFor(['where' => '{"id":5}', 'tvFilters' => 'tvA==x'])
+        );
+    }
+
+    public function testArrayWhereSurvivesWhenNoTvConditionsProduced(): void
+    {
+        // Bare tvFilters without includeTVs produces no condition;
+        // the user where must stay flat and untouched.
+        $this->assertSame(
+            ['id' => 5],
+            $this->whereFor(['where' => ['id' => 5], 'tvFilters' => 'needle'])
+        );
+    }
 }
