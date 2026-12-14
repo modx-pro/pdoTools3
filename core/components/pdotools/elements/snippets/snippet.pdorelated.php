@@ -138,7 +138,9 @@ if ($resource) {
             $pdoFetch->addTime('pdoRelated: unknown TV "' . $tvName . '" skipped');
             continue;
         }
-        $isNumeric = (string)$tv->get('type') === 'number';
+        // MODX number input types are 'number'/'numberfield' depending
+        // on the version that created the TV.
+        $isNumeric = strpos(strtolower((string)$tv->get('type')), 'number') !== false;
         $tvIsNumeric[$tvName] = $isNumeric;
         $rawValues = [];
         foreach ($splitValues($resource->getTVValue($tvName)) as $single) {

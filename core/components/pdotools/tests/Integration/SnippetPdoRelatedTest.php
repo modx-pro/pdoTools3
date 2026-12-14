@@ -13,10 +13,6 @@ class SnippetPdoRelatedTest extends ModxTestCase
     /** @var array<string, mixed> */
     private array $previousPlaceholders = [];
 
-    private ?modTemplateVar $tagsTv = null;
-
-    private ?modTemplateVar $priceTv = null;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -27,23 +23,10 @@ class SnippetPdoRelatedTest extends ModxTestCase
 
     protected function tearDown(): void
     {
-        // #146: a leftover TV rendered through a second modX
-        // instance is the ModxTestCase-seeded registry's concern,
-        // but keep the DB clean anyway (see SnippetPdoSeoTest).
-        foreach ([$this->tagsTv, $this->priceTv] as $tv) {
-            if (!$tv) {
-                continue;
-            }
-            $values = self::$modx->getCollection(modTemplateVarResource::class, [
-                'tmplvarid' => $tv->get('id'),
-            ]);
-            foreach ($values ?: [] as $value) {
-                $value->remove();
-            }
-            $tv->remove();
-        }
-        $this->tagsTv = null;
-        $this->priceTv = null;
+        // #146: TVs are intentionally left in place (like Smoke's
+        // SmokeMarker): deleting and recreating a same-named TV
+        // inside one process leaves MODX's name->id resolution
+        // stale, and later tests then read empty source values.
         self::$modx->cacheManager->clearCache();
         foreach ($this->previousPlaceholders as $key => $value) {
             self::$modx->setPlaceholder($key, $value);
@@ -236,16 +219,16 @@ class SnippetPdoRelatedTest extends ModxTestCase
             'publishedon' => '2022-01-01 00:00:00',
         ]);
 
-        $this->tagsTv = $this->ensureTv('tags', 'textfield');
-        $this->priceTv = $this->ensureTv('price', 'number');
-        $this->setTvValue($this->tagsTv, (int)$source->get('id'), 'alpha@@beta@@gamma');
-        $this->setTvValue($this->priceTv, (int)$source->get('id'), '100');
-        $this->setTvValue($this->tagsTv, (int)$a->get('id'), 'alpha@@beta');
-        $this->setTvValue($this->priceTv, (int)$a->get('id'), '999');
-        $this->setTvValue($this->tagsTv, (int)$b->get('id'), ' ALPHA ');
-        $this->setTvValue($this->tagsTv, (int)$c->get('id'), 'beta@@delta');
-        $this->setTvValue($this->priceTv, (int)$c->get('id'), '100.0');
-        $this->setTvValue($this->tagsTv, (int)$d->get('id'), 'delta');
+        $tagsTv = $this->ensureTv('tags', 'textfield');
+        $priceTv = $this->ensureTv('price', 'number');
+        $this->setTvValue($tagsTv, (int)$source->get('id'), 'alpha@@beta@@gamma');
+        $this->setTvValue($priceTv, (int)$source->get('id'), '100');
+        $this->setTvValue($tagsTv, (int)$a->get('id'), 'alpha@@beta');
+        $this->setTvValue($priceTv, (int)$a->get('id'), '999');
+        $this->setTvValue($tagsTv, (int)$b->get('id'), ' ALPHA ');
+        $this->setTvValue($tagsTv, (int)$c->get('id'), 'beta@@delta');
+        $this->setTvValue($priceTv, (int)$c->get('id'), '100.0');
+        $this->setTvValue($tagsTv, (int)$d->get('id'), 'delta');
 
         self::$modx->cacheManager->clearCache();
         self::$modx->getContext('web')->prepare(true);
