@@ -52,6 +52,56 @@ class ConfigAndTimingsTest extends TestCase
         $this->assertStringContainsString('unit step', $this->pdoTools->getTime());
     }
 
+    public function testGetTimeIsIdempotent(): void
+    {
+        // #83: reading the log must not append the totals to it:
+        // repeated calls (either form) show each total once, the
+        // timings property is unchanged, and an addTime() between
+        // reads lands before fresh totals.
+        $this->pdoTools->addTime('unit step83');
+
+        $this->pdoTools->getTime();
+        $second = $this->pdoTools->getTime();
+        $this->assertSame(1, substr_count($second, 'Total time'));
+        $this->assertSame(1, substr_count($second, 'Memory usage'));
+        $this->assertStringContainsString('unit step83', $second);
+
+        $messages = static fn(array $rows): array => array_column($rows, 'message');
+        $totalCount = static fn(array $msgs): int => count(array_filter(
+            $msgs,
+            static fn($m): bool => str_contains($m, 'Total time')
+        ));
+
+        $arr1 = $this->pdoTools->getTime(false);
+        $arr2 = $this->pdoTools->getTime(false);
+        $this->assertSame(1, $totalCount($messages($arr2)));
+        $this->assertSame($messages($arr1), $messages($arr2));
+
+        $this->pdoTools->addTime('between83');
+        $thirdMessages = $messages($this->pdoTools->getTime(false));
+        $this->assertSame(1, $totalCount($thirdMessages));
+        $betweenIndex = array_search('between83', $thirdMessages, true);
+        $this->assertNotFalse($betweenIndex);
+        $this->assertLessThan(
+            array_search('<b>Total time</b>', $thirdMessages, true),
+            $betweenIndex
+        );
+
+        // An empty log still renders exactly the two totals, once.
+        $fresh = new \ModxPro\PdoTools\CoreTools($this->modx, []);
+        $emptyMessages = $messages($fresh->getTime(false));
+        $this->assertSame(['<b>Total time</b>', '<b>Memory usage</b>'], $emptyMessages);
+        $this->assertSame($emptyMessages, $messages($fresh->getTime(false)));
+
+        $property = new \ReflectionProperty(\ModxPro\PdoTools\CoreTools::class, 'timings');
+        $property->setAccessible(true);
+        $stored = $property->getValue($this->pdoTools);
+        $this->assertSame(0, count(array_filter(
+            array_column($stored, 'message'),
+            static fn($m): bool => str_contains($m, 'Total time') || str_contains($m, 'Memory usage')
+        )));
+    }
+
     public function testDeprecatedAliasWarnsOncePerAlias(): void
     {
         // #49: warnDeprecatedAlias logs a WARN once per alias per
