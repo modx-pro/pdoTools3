@@ -70,7 +70,7 @@ $tmp = [
     ],
     'fenom_syntax' => [
         'xtype' => 'textfield',
-        'value' => '#\\{(\\$|\\/|\\w+(\\s|\\(|\\|)|\\(|\\\')#',
+        'value' => '#\{(\$|\/|\w+(\s|\(|\|)|\(|\')#',
     ],
     'file_chunk_extensions' => [
         'xtype' => 'textfield',
