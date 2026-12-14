@@ -117,13 +117,16 @@ class CoreTools
         // #151: like elementsPath (#44), a per-call filterPath wins
         // over the system setting — including '0'/0/false, which are
         // meaningful off-values here, so the #44 is_string guard does
-        // not apply. Only an absent, null or empty-string value falls
-        // back to the setting.
-        if (!array_key_exists('filterPath', $config) || $config['filterPath'] === null || $config['filterPath'] === '') {
-            $this->config['filterPath'] = $this->modx->getOption('pdotools_filter_path', null, true);
-        } else {
-            $this->config['filterPath'] = filter_var($config['filterPath'], FILTER_VALIDATE_BOOLEAN);
-        }
+        // not apply. Only an absent, null, empty-string or
+        // unrecognized value falls back to the setting (an
+        // unrecognized value must not silently disable filtering).
+        $perCallFilterPath = $config['filterPath'] ?? null;
+        $normalizedFilterPath = ($perCallFilterPath === null || $perCallFilterPath === '')
+            ? null
+            : filter_var($perCallFilterPath, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        $this->config['filterPath'] = $normalizedFilterPath === null
+            ? $this->modx->getOption('pdotools_filter_path', null, true)
+            : $normalizedFilterPath;
 
         // Chunk file extensions
         $this->config['chunkExtensions'] = explode(',', str_replace(' ', '', $this->modx->getOption('pdotools_file_chunk_extensions', null, 'html,tpl')));
@@ -1247,9 +1250,10 @@ class CoreTools
                 // in the concatenated string). '..' segments staying
                 // inside the elements path resolve normally; escapes
                 // are refused like missing files below. Point
-                // elementsPath at an outside-base directory directly
-                // (plain file names keep working), or pass
-                // &filterPath=0 to load beyond the root.
+                // elementsPath (absolute path) at an outside-base
+                // directory directly (plain file names keep
+                // working), or pass &filterPath=0 to load beyond
+                // the root.
                 $path = $this->config['filterPath']
                     ? $this->resolveFilteredElementPath($path, $filename)
                     : $path . $filename;
@@ -2135,7 +2139,8 @@ class CoreTools
      * @param string $elementsPath
      * @param string $filename
      * @return string|false Resolved absolute path, or false when the
-     *                      root is missing or the file escapes it
+     *                      root or the file is missing, or the file
+     *                      escapes the root
      */
     private function resolveFilteredElementPath($elementsPath, $filename)
     {
@@ -2143,12 +2148,10 @@ class CoreTools
         if ($rootPath === false) {
             return false;
         }
-        $resolvedPath = realpath($elementsPath . $filename);
+        // The pre-#151 regex also normalized Windows separators.
+        $resolvedPath = realpath($elementsPath . str_replace('\\', '/', $filename));
         if ($resolvedPath === false) {
             return false;
-        }
-        if ($resolvedPath === $rootPath) {
-            return $resolvedPath;
         }
         $rootPrefix = rtrim($rootPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 

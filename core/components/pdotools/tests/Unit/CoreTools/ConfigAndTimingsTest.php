@@ -322,11 +322,25 @@ class ConfigAndTimingsTest extends TestCase
         $this->modx->config['pdotools_filter_path'] = '1';
         foreach ([[], ['filterPath' => null], ['filterPath' => '']] as $config) {
             $tools = new \ModxPro\PdoTools\CoreTools($this->modx, $config);
-            $this->assertTrue((bool)$tools->config('filterPath'));
+            $this->assertTrue((bool)$tools->config('filterPath'), 'fallback for ' . var_export($config, true));
         }
         $this->modx->config['pdotools_filter_path'] = '0';
-        $tools = new \ModxPro\PdoTools\CoreTools($this->modx, []);
-        $this->assertFalse((bool)$tools->config('filterPath'));
+        foreach ([[], ['filterPath' => null], ['filterPath' => '']] as $config) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, $config);
+            $this->assertFalse((bool)$tools->config('filterPath'), 'fallback for ' . var_export($config, true));
+        }
+
+        // Unrecognized values fall back too — never fail open.
+        $this->modx->config['pdotools_filter_path'] = '1';
+        foreach (['banana', []] as $garbage) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['filterPath' => $garbage]);
+            $this->assertTrue((bool)$tools->config('filterPath'), 'fallback for garbage ' . var_export($garbage, true));
+        }
+        $this->modx->config['pdotools_filter_path'] = '0';
+        foreach (['banana', []] as $garbage) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['filterPath' => $garbage]);
+            $this->assertFalse((bool)$tools->config('filterPath'), 'fallback for garbage ' . var_export($garbage, true));
+        }
     }
 
     public function testSharedFenomCompileDirFollowsCurrentCachePath(): void

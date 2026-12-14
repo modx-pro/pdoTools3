@@ -211,8 +211,10 @@ class NestedChunkPrefixTest extends TestCase
         $base = sys_get_temp_dir() . '/pdotools151-' . uniqid('', true);
         $root = $base . '/root';
         mkdir($root . '/sub', 0777, true);
+        mkdir($base . '/root-evil', 0777, true);
         file_put_contents($root . '/inside151.tpl', 'INSIDE151');
         file_put_contents($base . '/outside151.tpl', 'OUTSIDE151');
+        file_put_contents($base . '/root-evil/evil151.tpl', 'EVIL151');
 
         try {
             $modx = new class extends \MODX\Revolution\modX {
@@ -233,7 +235,12 @@ class NestedChunkPrefixTest extends TestCase
             ]);
             $this->assertSame('INSIDE151', $filtered->parseChunk('@FILE sub/../inside151.tpl'));
             $this->assertSame('INSIDE151', $filtered->parseChunk('@FILE inside151.tpl'));
+            $this->assertSame('INSIDE151', $filtered->parseChunk('@FILE sub\\..\\inside151.tpl'));
             $this->assertSame('', $filtered->parseChunk('@FILE ../outside151.tpl'));
+            // Sibling directory sharing the root name prefix is outside.
+            $this->assertSame('', $filtered->parseChunk('@FILE ../root-evil/evil151.tpl'));
+            // The root directory itself is not a file element.
+            $this->assertSame('', $filtered->parseChunk('@FILE'));
 
             $unfiltered = new CoreTools($modx, [
                 'useFenom' => false,
@@ -244,7 +251,9 @@ class NestedChunkPrefixTest extends TestCase
         } finally {
             @unlink($root . '/inside151.tpl');
             @unlink($base . '/outside151.tpl');
+            @unlink($base . '/root-evil/evil151.tpl');
             @rmdir($root . '/sub');
+            @rmdir($root . '-evil');
             @rmdir($root);
             @rmdir($base);
         }
