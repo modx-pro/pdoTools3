@@ -16,7 +16,8 @@ use MODX\Revolution\modWebLink;
 // values are compared as whole normalized values (trimmed,
 // case-insensitive strings; numeric canonicalization for number TV
 // types) — word-level text similarity/stemming is deliberately out
-// of scope (follow-up #200).
+// of scope (follow-up #200). Rendering is a manual loop: tplFirst/
+// tplOdd/tplLast family and conditional templates are not supported.
 
 $toBool = static function ($value, $default) {
     if ($value === null || $value === '') {
@@ -34,7 +35,10 @@ $byParent = $toBool($byParent ?? null, false);
 $sameClass = $toBool($sameClass ?? null, true);
 $fastMode = $toBool($fastMode ?? null, false);
 $showLog = $toBool($showLog ?? null, false);
-$limit = isset($limit) && is_numeric($limit) ? max(0, (int)$limit) : 10;
+$limit = isset($limit) && is_numeric($limit) ? (int)$limit : 10;
+if ($limit < 0) {
+    $limit = 10;
+}
 $offset = isset($offset) && is_numeric($offset) ? max(0, (int)$offset) : 0;
 $poolLimit = isset($poolLimit) && is_numeric($poolLimit) ? max(0, (int)$poolLimit) : 500;
 $minMatches = isset($minMatches) && is_numeric($minMatches) ? max(1, (int)$minMatches) : 1;
@@ -46,9 +50,18 @@ if (!isset($return)) {
 }
 $return = strtolower(is_scalar($return) ? (string)$return : 'chunks');
 $charset = (string)$modx->getOption('modx_charset', null, 'UTF-8');
+// pdoRelated-only keys that must never leak into Fetch configs.
+$ownKeys = [
+    'tvFilters', 'tvs', 'byParent', 'minMatches', 'poolLimit', 'sameClass',
+    'tpl', 'tplWrapper', 'tplFirst', 'tplLast', 'tplOdd', 'tplEven',
+    'toPlaceholder', 'toSeparatePlaceholders', 'returnIds',
+];
 
 $tvNames = [];
-foreach (explode(',', (string)($tvs ?? '')) as $tvName) {
+$tvsList = is_array($tvs ?? null)
+    ? implode(',', array_filter($tvs, 'is_scalar'))
+    : (string)($tvs ?? '');
+foreach (explode(',', $tvsList) as $tvName) {
     $tvName = trim($tvName);
     if ($tvName !== '') {
         $tvNames[] = $tvName;
@@ -100,7 +113,7 @@ $normalizeValue = static function ($value, $isNumeric) use ($charset) {
         }
         $float = rtrim(rtrim(sprintf('%.10F', (float)$value), '0'), '.');
 
-        return $float === '' || $float === '-' ? '0' : $float;
+        return $float === '' || $float === '-' || $float === '-0' ? '0' : $float;
     }
 
     return mb_strtolower($value, $charset);
@@ -127,7 +140,6 @@ $resource = ($id == ($modx->resource->id ?? 0) && $modx->resource)
     : $modx->getObject(modResource::class, $id);
 
 $sourceValues = [];
-$sourceRawValues = [];
 $tvIsNumeric = [];
 $sourceParent = 0;
 if ($resource) {
@@ -142,14 +154,6 @@ if ($resource) {
         // on the version that created the TV.
         $isNumeric = strpos(strtolower((string)$tv->get('type')), 'number') !== false;
         $tvIsNumeric[$tvName] = $isNumeric;
-        $rawValues = [];
-        foreach ($splitValues($resource->getTVValue($tvName)) as $single) {
-            $single = trim($single);
-            if ($single !== '') {
-                $rawValues[] = $single;
-            }
-        }
-        $sourceRawValues[$tvName] = $rawValues;
         $sourceValues[$tvName] = $normalizedSet($resource->getTVValue($tvName), $isNumeric);
     }
 }
@@ -165,15 +169,18 @@ if ($resource) {
         $userWhere = is_array($decodedWhere) ? $decodedWhere : [$userWhere];
     }
     $baseWhere = is_array($userWhere) ? $userWhere : [];
-    if (is_string($userWhere) && $userWhere !== '') {
-        $baseWhere[] = $userWhere;
-    }
-    $baseWhere['id:!='] = (int)$resource->get('id');
+    // Exclusions are appended as raw conditions so user keys (parent,
+    // class_key, id:!=) are never silently overwritten.
+    $baseWhere[] = '`id` != ' . (int)$resource->get('id');
     if ($sameClass) {
-        $baseWhere['class_key'] = (string)$resource->get('class_key');
+        $baseWhere[] = '`class_key` = ' . $modx->quote((string)$resource->get('class_key'));
     }
 
-    $userIncludeTVs = array_filter(array_map('trim', explode(',', (string)($scriptProperties['includeTVs'] ?? ''))));
+    $includeTVsRaw = $scriptProperties['includeTVs'] ?? '';
+    if (is_array($includeTVsRaw)) {
+        $includeTVsRaw = implode(',', array_filter($includeTVsRaw, 'is_scalar'));
+    }
+    $userIncludeTVs = array_filter(array_map('trim', explode(',', (string)$includeTVsRaw)));
     $includeTVs = implode(',', array_unique(array_merge($userIncludeTVs, array_keys($sourceValues))));
 
     $poolBase = array_merge($scriptProperties, [
@@ -186,31 +193,48 @@ if ($resource) {
         'includeTVs' => $includeTVs,
         'where' => $baseWhere,
     ]);
-    unset(
-        $poolBase['tvFilters'], $poolBase['tvs'], $poolBase['byParent'], $poolBase['minMatches'],
-        $poolBase['poolLimit'], $poolBase['sameClass'], $poolBase['tpl'], $poolBase['tplWrapper'],
-        $poolBase['tplFirst'], $poolBase['tplLast'], $poolBase['tplOdd'], $poolBase['tplEven'],
-        $poolBase['toPlaceholder'], $poolBase['toSeparatePlaceholders'], $poolBase['returnIds']
-    );
+    $poolBase = array_diff_key($poolBase, array_flip($ownKeys));
 
     $poolQueries = [];
+    // Patterns are built from the canonicalized source values, so a
+    // numeric source '100.00' still pools candidates stored as '100'
+    // (the PHP recount then decides exact equality). Fetch::
+    // addTVFilters understands symbolic operators only: '==' maps
+    // to LIKE, so the explicit %...% gives the substring superset.
     $tvFilterGroups = [];
-    foreach ($sourceRawValues as $tvName => $rawValues) {
-        foreach ($rawValues as $rawValue) {
-            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $rawValue);
-            // Fetch::addTVFilters understands symbolic operators only:
-            // '==' maps to LIKE, so the explicit %...% gives the
-            // substring superset the PHP recount then matches exactly.
+    foreach ($sourceValues as $tvName => $sourceSet) {
+        foreach (array_keys($sourceSet) as $normalizedValue) {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $normalizedValue);
             $tvFilterGroups[] = $tvName . '==%' . $escaped . '%';
         }
     }
+    $userTvFilters = trim((string)($scriptProperties['tvFilters'] ?? ''));
     if (!empty($tvFilterGroups)) {
-        $poolQueries[] = array_merge($poolBase, ['tvFilters' => implode('||', $tvFilterGroups)]);
+        if ($userTvFilters !== '') {
+            // AND the user's tvFilters with the snippet OR-groups via
+            // DNF expansion (Fetch groups are OR of AND-groups).
+            $combinedGroups = [];
+            foreach (explode('||', $userTvFilters) as $userGroup) {
+                foreach ($tvFilterGroups as $snippetGroup) {
+                    $combinedGroups[] = trim($userGroup) . ',' . $snippetGroup;
+                }
+            }
+            $tvFilters = implode('||', $combinedGroups);
+        } else {
+            $tvFilters = implode('||', $tvFilterGroups);
+        }
+        $poolQueries[] = array_merge($poolBase, ['tvFilters' => $tvFilters]);
     }
     if ($byParent && $sourceParent > 0) {
         $parentWhere = $baseWhere;
-        $parentWhere['parent'] = $sourceParent;
-        $poolQueries[] = array_merge($poolBase, ['where' => $parentWhere]);
+        if (!array_key_exists('parent', $parentWhere)) {
+            $parentWhere['parent'] = $sourceParent;
+        }
+        $parentQuery = array_merge($poolBase, ['where' => $parentWhere]);
+        if ($userTvFilters !== '') {
+            $parentQuery['tvFilters'] = $userTvFilters;
+        }
+        $poolQueries[] = $parentQuery;
     }
 
     foreach ($poolQueries as $poolConfig) {
@@ -249,7 +273,28 @@ foreach ($poolRows as $row) {
     }
 }
 $pdoFetch->addTime('pdoRelated after minMatches: ' . count($scored));
-usort($scored, static fn(array $a, array $b): int => $b['matches'] <=> $a['matches']);
+// Matches DESC first; a plain single-field sortby/sortdir breaks
+// ties across both pools (the pool order alone is segment-wise).
+$sortField = trim((string)($scriptProperties['sortby'] ?? 'publishedon'));
+$sortField = trim((string)preg_replace('/^.*\./', '', $sortField), " \t\n\r\0\x0B`");
+$sortDesc = strtoupper((string)($scriptProperties['sortdir'] ?? 'DESC')) !== 'ASC';
+if ($sortField !== '' && strpos($sortField, ',') === false && strpos($sortField, '(') === false) {
+    usort($scored, static function (array $a, array $b) use ($sortField, $sortDesc): int {
+        $byMatches = $b['matches'] <=> $a['matches'];
+        if ($byMatches !== 0) {
+            return $byMatches;
+        }
+        $va = $a['row'][$sortField] ?? null;
+        $vb = $b['row'][$sortField] ?? null;
+        $cmp = (is_numeric($va) && is_numeric($vb))
+            ? ((float)$va <=> (float)$vb)
+            : strcmp((string)$va, (string)$vb);
+
+        return $sortDesc ? -$cmp : $cmp;
+    });
+} else {
+    usort($scored, static fn(array $a, array $b): int => $b['matches'] <=> $a['matches']);
+}
 $sliced = array_slice($scored, $offset, $limit > 0 ? $limit : null);
 
 // -- final rows with the caller's prepare/include settings, in
@@ -257,12 +302,9 @@ $sliced = array_slice($scored, $offset, $limit > 0 ? $limit : null);
 $rows = [];
 if ($sliced !== []) {
     $slicedIds = array_map(static fn(array $entry): int => (int)$entry['row']['id'], $sliced);
-    $finalConfig = $scriptProperties;
-    unset(
-        $finalConfig['where'], $finalConfig['tvFilters'], $finalConfig['tvs'], $finalConfig['byParent'],
-        $finalConfig['minMatches'], $finalConfig['poolLimit'], $finalConfig['sameClass'],
-        $finalConfig['tpl'], $finalConfig['tplWrapper'], $finalConfig['toPlaceholder'],
-        $finalConfig['toSeparatePlaceholders'], $finalConfig['returnIds'], $finalConfig['additionalPlaceholders']
+    $finalConfig = array_diff_key(
+        $scriptProperties,
+        array_flip(array_merge($ownKeys, ['where', 'additionalPlaceholders']))
     );
     $finalConfig['return'] = 'data';
     $finalConfig['limit'] = 0;

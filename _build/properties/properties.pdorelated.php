@@ -41,11 +41,55 @@ $tmp = [
     ],
     'sortdir' => [
         'type' => 'list',
-        'value' => 'DESC',
         'options' => [
-            ['value' => 'ASC', 'text' => 'ASC'],
-            ['value' => 'DESC', 'text' => 'DESC'],
+            ['text' => 'ASC', 'value' => 'ASC'],
+            ['text' => 'DESC', 'value' => 'DESC'],
         ],
+        'value' => 'DESC',
+    ],
+    'showUnpublished' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'showDeleted' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'showHidden' => [
+        'type' => 'combo-boolean',
+        'value' => true,
+    ],
+    'includeContent' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'includeTVs' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
+    'prepareTVs' => [
+        'type' => 'textfield',
+        'value' => '1',
+    ],
+    'processTVs' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
+    'tvPrefix' => [
+        'type' => 'textfield',
+        'value' => 'tv.',
+    ],
+    'useWeblinkUrl' => [
+        'type' => 'combo-boolean',
+        'value' => false,
+    ],
+    'outputSeparator' => [
+        'type' => 'textfield',
+        'value' => "\n",
+    ],
+    'toSeparatePlaceholders' => [
+        'type' => 'textfield',
+        'value' => '',
     ],
     'tpl' => [
         'type' => 'textfield',
@@ -67,9 +111,9 @@ $tmp = [
         'type' => 'list',
         'value' => 'chunks',
         'options' => [
-            ['value' => 'chunks', 'text' => 'chunks'],
-            ['value' => 'data', 'text' => 'data'],
-            ['value' => 'json', 'text' => 'json'],
+            ['text' => 'chunks', 'value' => 'chunks'],
+            ['text' => 'data', 'value' => 'data'],
+            ['text' => 'json', 'value' => 'json'],
         ],
     ],
     'showLog' => [
