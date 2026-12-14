@@ -115,6 +115,13 @@ class SnippetPdoCalendarTest extends ModxTestCase
             $data = $this->runPdoSnippet('pdoCalendar', $base + ['includePast' => 1]);
             $titles = $this->titlesOf($data);
             $this->assertContains('CalYesterday147', $titles);
+
+            // An explicit dateFrom in the past wins over includePast=0.
+            $data = $this->runPdoSnippet('pdoCalendar', $base + [
+                'dateFrom' => date('Y-m-d', strtotime('-1 day')),
+            ]);
+            $titles = $this->titlesOf($data);
+            $this->assertContains('CalYesterday147', $titles);
         } finally {
             $this->removeTree($tree);
         }

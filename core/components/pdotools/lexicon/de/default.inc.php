@@ -58,16 +58,3 @@ $_lang['setting_pdotools_menubuilder_class_desc'] = 'Klassenname (oder Unterklas
 $_lang['setting_pdotools_fenom_class'] = 'Klasse des Fenom-Dienstes';
 $_lang['setting_pdotools_fenom_class_desc'] = 'Klassenname (oder Unterklasse) für den Fenom-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';
 
-// pdoCalendar month names (#147, intl fallback)
-$_lang['pdocalendar_month_01'] = 'Januar';
-$_lang['pdocalendar_month_02'] = 'Februar';
-$_lang['pdocalendar_month_03'] = 'März';
-$_lang['pdocalendar_month_04'] = 'April';
-$_lang['pdocalendar_month_05'] = 'Mai';
-$_lang['pdocalendar_month_06'] = 'Juni';
-$_lang['pdocalendar_month_07'] = 'Juli';
-$_lang['pdocalendar_month_08'] = 'August';
-$_lang['pdocalendar_month_09'] = 'September';
-$_lang['pdocalendar_month_10'] = 'Oktober';
-$_lang['pdocalendar_month_11'] = 'November';
-$_lang['pdocalendar_month_12'] = 'Dezember';

@@ -236,6 +236,7 @@ $_lang['pdotools_prop_dateTo'] = 'Explicit period end for mode=range (and the up
 $_lang['pdotools_prop_daysAhead'] = 'For mode=upcoming: events from today this many days ahead (overridden by explicit dateFrom/dateTo).';
 $_lang['pdotools_prop_includePast'] = 'For mode=upcoming: do not drop past events.';
 $_lang['pdotools_prop_showEmptyDays'] = 'Render days without events through tplEmptyDay (calendar grids).';
-$_lang['pdotools_prop_tplEvent'] = 'Event template inside a day. Placeholders: resource fields plus eventDate, eventTime, day, month, year, weekday, isWeekend, idx. Empty renders events as empty strings.';
+$_lang['pdotools_prop_tplEvent'] = 'Event template inside a day. Placeholders: resource fields plus eventDate, eventTime, day, month, year, weekday, isWeekend, idx.';
 $_lang['pdotools_prop_tplEmptyDay'] = 'Template for a day without events (used when showEmptyDays is on).';
-$_lang['pdotools_prop_tplOuter'] = 'Optional whole-period template. Placeholders: output, title, year, month, prev, next. Works with both MODX [[+...]] and Fenom {$...} placeholders.';
+$_lang['pdotools_prop_calendar_tplDay'] = 'Day template. Placeholders: day, month, year, weekday, date, isWeekend, events (imploded rendered events), count.';
+$_lang['pdotools_prop_calendar_tplOuter'] = 'Optional whole-period template. Placeholders: output, title, year, month, prev, next. Works with both MODX [[+...]] and Fenom {$...} placeholders.';

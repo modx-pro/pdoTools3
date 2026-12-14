@@ -63,10 +63,11 @@ $tmp = [
     'tplDay' => [
         'type' => 'textfield',
         'value' => '',
+        'desc' => 'pdotools_prop_calendar_tplDay',
     ],
     'tplEvent' => [
         'type' => 'textfield',
-        'value' => '',
+        'value' => '@INLINE [[+pagetitle]]',
     ],
     'tplEmptyDay' => [
         'type' => 'textfield',
@@ -75,6 +76,27 @@ $tmp = [
     'tplOuter' => [
         'type' => 'textfield',
         'value' => '',
+        'desc' => 'pdotools_prop_calendar_tplOuter',
+    ],
+    'parents' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
+    'resources' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
+    'where' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
+    'context' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
+    'depth' => [
+        'type' => 'numberfield',
+        'value' => 10,
     ],
     'tplWrapper' => [
         'type' => 'textfield',

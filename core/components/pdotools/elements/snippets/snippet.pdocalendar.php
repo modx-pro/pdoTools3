@@ -39,6 +39,8 @@ $includePast = $toBool($includePast ?? null, false);
 $showEmptyDays = $toBool($showEmptyDays ?? null, false);
 $fastMode = $toBool($fastMode ?? null, false);
 $showLog = $toBool($showLog ?? null, false);
+$wrapIfEmpty = $toBool($wrapIfEmpty ?? null, false);
+$tplEvent = !empty($tplEvent) ? $tplEvent : '@INLINE [[+pagetitle]]';
 if (!isset($outputSeparator)) {
     $outputSeparator = "\n";
 }
@@ -49,7 +51,7 @@ $return = strtolower(is_scalar($return) ? (string)$return : 'chunks');
 if ($return === 'tpl') {
     $return = 'chunks';
 }
-$charset = (string)$modx->getOption('modx_charset', null, 'UTF-8');
+
 
 // Adding extra parameters into special place so we can put them in a results
 /** @var modSnippet $snippet */
@@ -68,7 +70,7 @@ if (!empty($properties)) {
 }
 $scriptProperties['additionalPlaceholders'] = $additionalPlaceholders;
 if (isset($parents) && $parents === '') {
-    $scriptProperties['parents'] = $modx->resource->id;
+    $scriptProperties['parents'] = $modx->resource->id ?? 0;
 }
 
 // -- period determination --
@@ -91,6 +93,11 @@ $parseDate = static function ($raw) {
     }
 
     return $timestamp;
+};
+$explicitDay = static function ($raw) use ($parseDate) {
+    $ts = $parseDate($raw);
+
+    return $ts === null ? null : strtotime(date('Y-m-d', $ts));
 };
 $todayStart = strtotime(date('Y-m-d'));
 $periodFrom = $todayStart;
@@ -118,25 +125,25 @@ if ($mode === 'month') {
     $calYear = $year;
     $calMonth = $month;
     $periodFrom = strtotime(sprintf('%04d-%02d-01', $year, $month));
-    $periodTo = strtotime('+1 month', $periodFrom) - 86400;
+    $periodTo = strtotime('-1 day', strtotime('+1 month', $periodFrom));
 } elseif ($mode === 'upcoming') {
-    $explicitFrom = $parseDate($dateFrom ?? '');
-    $explicitTo = $parseDate($dateTo ?? '');
+    $explicitFrom = $explicitDay($dateFrom ?? '');
+    $explicitTo = $explicitDay($dateTo ?? '');
     $periodFrom = $explicitFrom !== null
-        ? strtotime(date('Y-m-d', $explicitFrom))
+        ? $explicitFrom
         : ($includePast ? null : $todayStart);
     $periodTo = $explicitTo !== null
-        ? strtotime(date('Y-m-d', $explicitTo))
-        : $todayStart + $daysAhead * 86400;
+        ? $explicitTo
+        : strtotime('+' . $daysAhead . ' days', $todayStart);
     if ($periodFrom !== null) {
         $calYear = (int)date('Y', $periodFrom);
         $calMonth = (int)date('n', $periodFrom);
     }
 } else {
-    $explicitFrom = $parseDate($dateFrom ?? '');
-    $explicitTo = $parseDate($dateTo ?? '');
-    $periodFrom = $explicitFrom !== null ? strtotime(date('Y-m-d', $explicitFrom)) : $todayStart;
-    $periodTo = $explicitTo !== null ? strtotime(date('Y-m-d', $explicitTo)) : $periodFrom;
+    $explicitFrom = $explicitDay($dateFrom ?? '');
+    $explicitTo = $explicitDay($dateTo ?? '');
+    $periodFrom = $explicitFrom !== null ? $explicitFrom : $todayStart;
+    $periodTo = $explicitTo !== null ? $explicitTo : $periodFrom;
     $calYear = (int)date('Y', $periodFrom);
     $calMonth = (int)date('n', $periodFrom);
 }
@@ -158,7 +165,13 @@ if (!$useDateField && !$modx->getObject(modTemplateVar::class, ['name' => $dateT
     $useDateField = true;
     $pdoFetch->addTime('pdoCalendar: unknown date TV "' . $dateTv . '", using field "' . $dateField . '"');
 }
-$useEndDateTv = $endDateTv !== '' && $modx->getObject(modTemplateVar::class, ['name' => $endDateTv]);
+$useEndDateTv = false;
+if ($endDateTv !== '') {
+    $useEndDateTv = (bool)$modx->getObject(modTemplateVar::class, ['name' => $endDateTv]);
+    if (!$useEndDateTv) {
+        $pdoFetch->addTime('pdoCalendar: unknown end-date TV "' . $endDateTv . '" skipped');
+    }
+}
 
 $includeTVs = array_filter(array_map('trim', explode(',', (string)($scriptProperties['includeTVs'] ?? ''))));
 if (!$useDateField) {
@@ -211,14 +224,12 @@ foreach ($rows as $row) {
     if ($periodFrom !== null && $endDay < $periodFrom) {
         continue;
     }
-    if ($endDay === $startDay && $startDay > $periodTo) {
-        continue;
-    }
     if ($startDay > $periodTo) {
         continue;
     }
 
-    for ($dayTs = $startDay; $dayTs <= $endDay; $dayTs += 86400) {
+    // Calendar steps (DST-safe), not fixed 86400-second strides.
+    for ($dayTs = $startDay; $dayTs <= $endDay; $dayTs = strtotime('+1 day', $dayTs)) {
         if ($periodFrom !== null && $dayTs < $periodFrom) {
             continue;
         }
@@ -237,7 +248,9 @@ foreach ($rows as $row) {
         if (empty($dayRow['link'])) {
             $dayRow['link'] = $pdoFetch->makeUrl($dayRow['id'], $dayRow);
         }
-        $days[date('Y-m-d', $dayTs)][] = ['__ts' => $startTs, 'row' => $dayRow];
+        // Sort key is the day-local start (continuation days keep
+        // the start time-of-day, so within-day order follows eventTime).
+        $days[date('Y-m-d', $dayTs)][] = ['__ts' => $startTs + ($dayTs - $startDay), 'row' => $dayRow];
     }
 }
 $pdoFetch->addTime('pdoCalendar: ' . $unreadable . ' resources with unreadable dates skipped');
@@ -282,7 +295,7 @@ $monthStartTs = strtotime(sprintf('%04d-%02d-01', $calYear, $calMonth));
 if (extension_loaded('intl')) {
     $calTitle = trim((string)$pdoFetch->formatDateTime('%B %Y', $monthStartTs, $locale));
 } else {
-    $modx->lexicon->load('pdotools:default');
+    $modx->lexicon->load('pdotools:pdocalendar');
     $monthName = (string)$modx->lexicon('pdocalendar_month_' . sprintf('%02d', $calMonth));
     $calTitle = trim($monthName . ' ' . $calYear);
 }
@@ -346,7 +359,7 @@ if ($return === 'data') {
 
 $dayKeys = [];
 if ($showEmptyDays && $periodFrom !== null && $periodTo >= $periodFrom) {
-    for ($dayTs = $periodFrom; $dayTs <= $periodTo; $dayTs += 86400) {
+    for ($dayTs = $periodFrom; $dayTs <= $periodTo; $dayTs = strtotime('+1 day', $dayTs)) {
         $dayKeys[] = date('Y-m-d', $dayTs);
     }
 } else {
