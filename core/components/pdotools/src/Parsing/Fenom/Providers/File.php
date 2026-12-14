@@ -25,7 +25,7 @@ class File extends Provider
         // stays (the Fenom base provider throws on a missing dir),
         // but it is warned about once per missing path.
         $requested = (string)$pdoTools->config('elementsPath');
-        $missing = !file_exists($requested);
+        $missing = !is_dir($requested);
         $dir = $missing ? MODX_CORE_PATH . 'cache/' : $requested;
 
         parent::__construct($dir);

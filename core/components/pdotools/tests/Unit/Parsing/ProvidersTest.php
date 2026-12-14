@@ -43,7 +43,21 @@ class ProvidersTest extends TestCase
             static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_WARN
                 && str_contains((string)($l['message'] ?? ''), $missing)
         );
-        $this->assertNotEmpty($warnings);
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString(
+            'falling back to "' . MODX_CORE_PATH . 'cache/"',
+            (string)array_values($warnings)[0]['message']
+        );
+
+        // Once per missing path: a second provider for the same path
+        // stays silent.
+        new File($this->modx, $this->pdoTools);
+        $warningsAfter = array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_WARN
+                && str_contains((string)($l['message'] ?? ''), $missing)
+        );
+        $this->assertCount(1, $warningsAfter);
     }
 
     public function testChunkProviderReportsMissingChunk(): void
