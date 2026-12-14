@@ -444,12 +444,51 @@ class CoreTools
     }
 
     /**
+     * Resolve a configured service class override (#82): the value
+     * must name the default class or an instantiable subclass of it
+     * constructible with the two factory arguments (modX + config).
+     * Anything else falls back to the default instead of fataling.
+     * Same acceptance rules as Fetch::resolveCollectionClass() (#87).
+     *
+     * @param mixed $configuredClass
+     * @param string $defaultClass
+     * @return string
+     */
+    public static function resolveServiceClass($configuredClass, $defaultClass)
+    {
+        if (!is_string($configuredClass)) {
+            return $defaultClass;
+        }
+        $configuredClass = ltrim(trim($configuredClass), '\\');
+        if ($configuredClass === '' || strcasecmp($configuredClass, $defaultClass) === 0) {
+            return $defaultClass;
+        }
+        if (!is_subclass_of($configuredClass, $defaultClass)) {
+            return $defaultClass;
+        }
+        $reflection = new \ReflectionClass($configuredClass);
+        $constructor = $reflection->getConstructor();
+        if (!$reflection->isInstantiable()
+            || ($constructor !== null
+                && (!$constructor->isPublic() || $constructor->getNumberOfRequiredParameters() > 2))
+        ) {
+            return $defaultClass;
+        }
+
+        return $reflection->getName();
+    }
+
+    /**
      * @return Fenom
      */
     public function getFenom()
     {
         if (!$this->modx->services->has('fenom')) {
-            $class = $this->modx->getOption('pdotools_fenom_class', null, Fenom::class, true);
+            // #82: same validation as the bootstrap factory.
+            $class = self::resolveServiceClass(
+                $this->modx->getOption('pdotools_fenom_class', null, Fenom::class, true),
+                Fenom::class
+            );
             $this->modx->services->add('fenom', new $class($this->modx, $this));
         }
         // The Fenom service is shared between snippet calls; keep its

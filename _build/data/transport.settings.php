@@ -61,6 +61,28 @@ $tmp = [
         'xtype' => 'combo-boolean',
         'value' => true,
     ],
+    // #82: class overrides read by bootstrap.php; registered here so
+    // they are created (with descriptions) on install, like in 2.x.
+    'pdotools_class' => [
+        'xtype' => 'textfield',
+        'value' => 'ModxPro\\PdoTools\\CoreTools',
+    ],
+    'fetch_class' => [
+        'xtype' => 'textfield',
+        'value' => 'ModxPro\\PdoTools\\Fetch',
+    ],
+    'paginator_class' => [
+        'xtype' => 'textfield',
+        'value' => 'ModxPro\\PdoTools\\Support\\Paginator',
+    ],
+    'menubuilder_class' => [
+        'xtype' => 'textfield',
+        'value' => 'ModxPro\\PdoTools\\Support\\MenuBuilder',
+    ],
+    'fenom_class' => [
+        'xtype' => 'textfield',
+        'value' => 'ModxPro\\PdoTools\\Parsing\\Fenom\\Fenom',
+    ],
 ];
 
 foreach ($tmp as $k => $v) {
