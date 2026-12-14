@@ -58,7 +58,7 @@ $_lang['pdotools_prop_sortdir'] = 'Order which to sort by: descending or ascendi
 $_lang['pdotools_prop_sortdirTV'] = 'Sort direction of TV: descending or ascending. Empty (snippet default, As &sortdir) follows &sortdir.';
 $_lang['pdotools_prop_toPlaceholder'] = 'If set, will assign the result to this placeholder instead of outputting it directly.';
 $_lang['pdotools_prop_toSeparatePlaceholders'] = 'If set, will assign EACH result to a separate placeholder named by this param suffixed with a sequential number (starting from 0).';
-$_lang['pdotools_prop_totalVar'] = 'Define the key of a placeholder set by getResources indicating the total number of Resources that would be selected not considering the limit value.';  // getResources???
+$_lang['pdotools_prop_totalVar'] = 'Name of the placeholder holding the total number of matching rows, not considering the limit value. It is filled only when &setTotal=1 or when the snippet runs inside pdoPage; the sql/ids return modes skip the count.';
 
 $_lang['pdotools_prop_tpl'] = 'Name of a chunk serving as a resource template. If not provided, properties are dumped to output for each resource.';
 $_lang['pdotools_prop_tplFirst'] = 'Name of a chunk serving as resource template for the first resource.';

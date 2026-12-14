@@ -84,6 +84,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- [#78] [pdoArchive] [pdoResources] [pdoUsers] The `&totalVar` lexicon (en/ru/de) promised a placeholder that was in fact only filled when `&setTotal=1` (or inside pdoPage, which forces it). `&setTotal` deliberately defaults to false (#48) and counting costs an extra derived COUNT query per call, so the behaviour is unchanged and the documentation now states the opt-in explicitly (the sql/ids return modes skip the count itself); pdoCrumbs/pdoNeighbors share the same gate under their own `pdocrumbs.total`/`pdoneighbors.total` names. A regression test pins the contract (placeholder absent without setTotal, equal to the unlimited total with it).
+
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.
 - [pdoFetch] `parents_out` now excludes products linked to excluded extra categories. When include and exclude are combined, exclusion wins.
 - [pdoFetch] `&setTotal`: total is now counted with a derived-table `SELECT COUNT(*)` instead of the deprecated `SQL_CALC_FOUND_ROWS` / `FOUND_ROWS()` (removed in MySQL 8.4). GROUP BY/HAVING/DISTINCT semantics without LIMIT are preserved. Select expressions the column normalizer cannot map (executable comments `/*!...*/`/`/*M!...*/`, missing statement metadata, unmatched aliases) make the total unavailable with a log line instead of falling back to the removed API, which a plain `FOUND_ROWS()` used to count anyway.
