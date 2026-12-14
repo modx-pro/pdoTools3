@@ -108,7 +108,7 @@ abstract class ElementProvider implements ProviderInterface
         // Render::isValid() relies on verify() for multi-template
         // dependencies: every recorded mtime must still match.
         foreach ($templates as $tpl => $mtime) {
-            if ($this->getLastModified((string)$tpl) != (float)$mtime) {
+            if ($this->getLastModified((string)$tpl) !== (float)$mtime) {
                 return false;
             }
         }

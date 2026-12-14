@@ -53,10 +53,15 @@ class FenomCacheTest extends TestCase
         ]);
         $fenom2 = new Fenom($this->modx, $tools2);
         $name = md5('{var $x = 42}{$x}');
-        $this->assertFileExists(
-            rtrim($fenom2->getCompileDir(null), '/') . '/' . $fenom2->getCompileName($name)
-        );
+        $compileFile = rtrim($fenom2->getCompileDir(null), '/') . '/' . $fenom2->getCompileName($name);
+        $this->assertFileExists($compileFile);
+        clearstatcache(true, $compileFile);
+        $mtimeBefore = filemtime($compileFile);
         $this->assertSame('42', $fenom2->process('{var $x = 42}{$x}'));
+        // A cache hit must not rewrite the file (a silent recompile
+        // after a broken include would still pass the output assert).
+        clearstatcache(true, $compileFile);
+        $this->assertSame($mtimeBefore, filemtime($compileFile));
     }
 
     public function testUseFenomCacheOffWritesNoCompileFile(): void

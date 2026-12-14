@@ -132,14 +132,20 @@ class Fenom extends \Fenom
                 $fresh = true;
                 if (($this->getOptions() & \Fenom::AUTO_RELOAD)
                     && $name !== md5($content)
-                    && ($slash = strpos($name, '/')) !== false
                 ) {
                     try {
-                        $provider = $this->getProvider(
-                            substr($name, 0, $slash) === 'modtemplate' ? 'template' : null
-                        );
                         clearstatcache(true, $file);
-                        $fresh = filemtime($file) >= $provider->getLastModified(substr($name, $slash + 1));
+                        if (!empty($source['sourceFile'])) {
+                            // @FILE elements carry a synthetic md5 name, so
+                            // the DB provider lookup below always misses;
+                            // freshness comes from the source file itself.
+                            $sourceFile = (string)$source['sourceFile'];
+                            $fresh = is_file($sourceFile) && filemtime($file) >= filemtime($sourceFile);
+                        } elseif (($slash = strpos($name, '/')) !== false) {
+                            $binding = $source['binding'] ?? substr($name, 0, $slash);
+                            $provider = $this->getProvider($binding === 'modtemplate' ? 'template' : null);
+                            $fresh = filemtime($file) >= $provider->getLastModified(substr($name, $slash + 1));
+                        }
                     } catch (\Throwable $e) {
                         $fresh = false;
                     }
@@ -165,9 +171,8 @@ class Fenom extends \Fenom
                     // Atomic publish: concurrent first hits must never
                     // include a partially written compile file.
                     $tmpFile = $file . '.' . uniqid('', true) . '.tmp';
-                    if (@file_put_contents($tmpFile, $tpl->getTemplateCode()) !== false) {
-                        @rename($tmpFile, $file);
-                    } else {
+                    $written = @file_put_contents($tmpFile, $tpl->getTemplateCode()) !== false;
+                    if (!$written || !@rename($tmpFile, $file)) {
                         @unlink($tmpFile);
                     }
                 }

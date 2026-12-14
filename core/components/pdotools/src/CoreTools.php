@@ -496,8 +496,9 @@ class CoreTools
         // (#44). setCompileDir() is idempotent for an unchanged path.
         $fenom = $this->modx->services->get('fenom');
         $pathsChanged = false;
-        // getCompileDir() returns the absolute directory (Fenom 3.1.1
-        // internal paths rely on it); compare stripped forms here
+        // Compare stripped forms: the wrapper's no-arg getCompileDir()
+        // returns the MODX-relative path, other Fenom classes return
+        // the absolute one; normalizing both sides makes either work
         // (an empty cacheBase becomes 'file').
         $cacheBase = trim(str_replace(MODX_CORE_PATH, '', (string)$this->config('cachePath')), '/');
         $compileDir = $cacheBase === '' ? 'file' : $cacheBase . '/file';

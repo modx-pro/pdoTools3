@@ -15,6 +15,4 @@ class Template extends ElementProvider
     {
         return 'templatename';
     }
-
-
 }
