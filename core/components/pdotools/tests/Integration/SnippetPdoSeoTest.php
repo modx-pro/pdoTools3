@@ -38,9 +38,9 @@ class SnippetPdoSeoTest extends ModxTestCase
     protected function tearDown(): void
     {
         self::$modx->resource = $this->previousResource;
-        // #145: a leftover og_image TV rendered through a second
-        // modX instance fatals the whole suite on re-runs (render
-        // class redeclare) — remove the TV and its values.
+        // #145: remove the og_image TV and its values created by
+        // this class (the cross-instance render redeclare fatal is
+        // handled in ModxTestCase; this is plain test isolation).
         if ($this->ogImageTv) {
             $values = self::$modx->getCollection(modTemplateVarResource::class, [
                 'tmplvarid' => $this->ogImageTv->get('id'),

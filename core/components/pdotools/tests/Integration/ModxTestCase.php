@@ -25,6 +25,24 @@ abstract class ModxTestCase extends TestCase
 
         $modx = new modX();
         $modx->initialize('web');
+        // MODX core workaround (#145): modTemplateVar::getRender()
+        // includes the render class file without a class_exists
+        // guard, while the render registry ($modx->tvRenders) is
+        // per-instance. A second modX instance in the same process
+        // (one per test class here) fatals with "Cannot declare
+        // class ... already in use" when the same TV render type is
+        // used again. Pre-seed already-declared render classes.
+        foreach (get_declared_classes() as $declaredClass) {
+            foreach (['modTemplateVarOutputRender' => 'output', 'modTemplateVarInputRender' => 'input'] as $prefix => $method) {
+                if (strpos($declaredClass, $prefix) === 0) {
+                    $type = strtolower(substr($declaredClass, strlen($prefix)));
+                    if (!isset($modx->tvRenders)) {
+                        $modx->tvRenders = [];
+                    }
+                    $modx->tvRenders[$method][$type] = $declaredClass;
+                }
+            }
+        }
         $siteStart = (int)$modx->getOption('site_start', null, 1);
         $resource = $modx->getObject(modResource::class, $siteStart);
         if ($resource) {
