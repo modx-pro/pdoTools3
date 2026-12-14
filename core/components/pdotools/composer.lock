@@ -8,16 +8,16 @@
     "packages": [
         {
             "name": "fenom/fenom",
-            "version": "v3.1.0",
+            "version": "v3.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/fenom-template/fenom.git",
-                "reference": "30961f4bf0d0374cc4c2d17c0bd2905f9d8b60f4"
+                "reference": "adc08c903d8a1ef2554c79ac48901ec04988bbcd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/fenom-template/fenom/zipball/30961f4bf0d0374cc4c2d17c0bd2905f9d8b60f4",
-                "reference": "30961f4bf0d0374cc4c2d17c0bd2905f9d8b60f4",
+                "url": "https://api.github.com/repos/fenom-template/fenom/zipball/adc08c903d8a1ef2554c79ac48901ec04988bbcd",
+                "reference": "adc08c903d8a1ef2554c79ac48901ec04988bbcd",
                 "shasum": ""
             },
             "require": {
@@ -55,9 +55,9 @@
             ],
             "support": {
                 "issues": "https://github.com/fenom-template/fenom/issues",
-                "source": "https://github.com/fenom-template/fenom/tree/v3.1.0"
+                "source": "https://github.com/fenom-template/fenom/tree/v3.1.1"
             },
-            "time": "2026-04-23T09:50:20+00:00"
+            "time": "2026-12-08T16:29:28+00:00"
         }
     ],
     "packages-dev": [

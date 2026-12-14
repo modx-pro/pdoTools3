@@ -10,7 +10,6 @@ use ModxPro\PdoTools\Parsing\Fenom\Support\App;
 use ModxPro\PdoTools\Parsing\Fenom\Providers\Chunk;
 use ModxPro\PdoTools\Parsing\Fenom\Providers\File;
 use ModxPro\PdoTools\Parsing\Fenom\Providers\Template;
-use ModxPro\PdoTools\Support\DateFormat;
 use MODX\Revolution\modX;
 use MODX\Revolution\modUser;
 use MODX\Revolution\modResource;
