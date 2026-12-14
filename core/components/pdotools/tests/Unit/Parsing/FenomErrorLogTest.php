@@ -145,5 +145,10 @@ class FenomErrorLogTest extends TestCase
         $this->assertStringContainsString('source dump:', $logged);
         $this->assertStringContainsString('core/cache/pdotools/error/modchunk/inline-broken', $logged);
         $this->assertStringNotContainsString('/custom/path92/error/', $logged);
+        // The dump itself is retrievable by the key the log path mirrors.
+        $this->assertStringContainsString(
+            '{var $limit = [[+limit]]}',
+            (string)$this->pdoTools->getExactCache('error/modchunk/inline-broken')
+        );
     }
 }

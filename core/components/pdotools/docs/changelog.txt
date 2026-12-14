@@ -96,9 +96,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#91] [Parser] FastField tags (`[[#id.field]]`) dropped legitimate falsy field values: the resource-field branch used assignment-as-condition (`elseif ($field = $resource->get(...))`), so `0`, `'0'`, `''` and `false` fell through both the field branch and the TV branch (`$field === null`) and rendered as empty. The value is now fetched first and branched on `!== null` (with `false` rendered empty, as the parent parser treats a `false` return as unprocessed), preserving field-over-TV priority.
 
-- [#92] [Fenom] The compile-error source dump address in the log (`sourceDump`) was built from the configurable `pdotools_cache_path`, while the dump itself is written via `setExactCache()` into the fixed MODX cache section `pdotools` — with a custom cache path the logged address pointed nowhere. The logged path now reflects the actual cache section (`core/cache/pdotools/error/<name>`), and the `pdotools_fenom_save_on_errors` lexicon description matches it.
+- [#92] [Fenom] The compile-error source dump address in the log (`sourceDump`) was built from the configurable `pdotools_cache_path`, while the dump itself is written via `setExactCache()` into the fixed MODX cache section `pdotools` — with a custom cache path the logged address pointed nowhere. The logged path now reflects the actual cache section (`core/cache/pdotools/error/<name>`, default cache layout), and the `pdotools_fenom_save_on_errors` lexicon description matches it.
 
-- [#179] [CoreTools] Replace non-canonical `(integer)` casts with `(int)` in cache options (deprecated since PHP 8.5).
+- [#179] [CoreTools] Replace non-canonical `(integer)` casts with `(int)` in cache options and pdoPage (deprecated since PHP 8.5).
 
 ### Changed
 
