@@ -395,6 +395,32 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         }
     }
 
+    public function testIncludeContentGatesContent(): void
+    {
+        // #80: content is a weblink-target input, not output: rows keep
+        // it only with &includeContent=1.
+        [$parent, $children] = $this->createNeighborsTree();
+
+        try {
+            $base = [
+                'id' => (int)$children[1]->get('id'),
+                'tplPrev' => '@INLINE [[+pagetitle]]|[[+content]];',
+                'tplNext' => '@INLINE [[+pagetitle]]|[[+content]];',
+                'tplUp' => '@INLINE [[+pagetitle]]|[[+content]];',
+                'tplWrapper' => '@INLINE [[+prev]][[+up]][[+next]]',
+            ];
+
+            $out = (string)$this->runPdoSnippet('pdoNeighbors', $base + ['includeContent' => 0]);
+            $this->assertStringContainsString('__test_neighbor_1|[[+content]]', $out);
+            $this->assertStringNotContainsString('test resource __test_neighbor_1', $out);
+
+            $out = (string)$this->runPdoSnippet('pdoNeighbors', $base + ['includeContent' => 1]);
+            $this->assertStringContainsString('__test_neighbor_1|test resource __test_neighbor_1', $out);
+        } finally {
+            $this->removeTestResources(array_merge([$parent], $children));
+        }
+    }
+
     /**
      * @return array{0: modResource, 1: array<int, modResource>}
      */

@@ -225,6 +225,10 @@ class MenuBuilder
             $row['link'] = $this->pdoTools->makeUrl($row['id'], $row);
         }
 
+        // #80: content is a weblink-target input, not output: hide it
+        // unless &includeContent is on (the link is computed above).
+        $row = $this->pdoTools->hideContentUnlessIncluded($row);
+
         $row['title'] = !empty($this->pdoTools->config('titleOfLinks'))
             ? $row[$this->pdoTools->config('titleOfLinks')]
             : $row['pagetitle'];

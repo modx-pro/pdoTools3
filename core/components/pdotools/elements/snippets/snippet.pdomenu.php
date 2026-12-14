@@ -189,6 +189,21 @@ if ($returnMode === 'sql') {
             $menuBuilder->pdoTools->setCache($tree, $scriptProperties);
         }
     }
+    if (in_array($returnMode, ['data', 'json', 'serialize'], true)) {
+        // #80: these modes return the raw tree: hide content unless included.
+        $includeContent = $menuBuilder->pdoTools->config('includeContent');
+        if (isset($includeContent) && empty($includeContent)) {
+            $stripContent = static function (array $row) use (&$stripContent): array {
+                unset($row['content']);
+                if (isset($row['children']) && is_array($row['children'])) {
+                    $row['children'] = array_map($stripContent, $row['children']);
+                }
+
+                return $row;
+            };
+            $tree = array_map($stripContent, $tree);
+        }
+    }
     if ($returnMode === 'data') {
         return $tree;
     }

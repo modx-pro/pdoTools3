@@ -230,10 +230,13 @@ class Fetch extends CoreTools
                     $output = &$rows;
                 } elseif (strtolower($this->config['return']) === 'json') {
                     $rows = $this->prepareRows($rows);
+                    // #80: terminal encodings still output the rows.
+                    $rows = array_map([$this, 'hideContentUnlessIncluded'], $rows);
                     $this->addTime('Returning raw data as JSON string');
                     $output = json_encode($rows);
                 } elseif (strtolower($this->config['return']) === 'serialize') {
                     $rows = $this->prepareRows($rows);
+                    $rows = array_map([$this, 'hideContentUnlessIncluded'], $rows);
                     $this->addTime('Returning raw data as serialized string');
                     $output = serialize($rows);
                 } else {
@@ -261,6 +264,11 @@ class Fetch extends CoreTools
                         } elseif (!isset($row['link'])) {
                             $row['link'] = '';
                         }
+
+                        // #80: &includeContent governs whether content is
+                        // exposed. It may still be selected above for the
+                        // weblink target, but the link is already computed.
+                        $row = $this->hideContentUnlessIncluded($row);
 
                         $tpl = $this->defineChunk($row);
                         if ($this->modx->getOption('pdotools_remove_user_sensitive_data', null, true)) {
@@ -1125,7 +1133,7 @@ class Fetch extends CoreTools
                 array_keys($this->modx->getFieldMeta($this->config['class'])),
                 $this->sensitiveColumns($this->config['class'])
             );
-            if (isset($this->config['includeContent']) && empty($this->config['includeContent']) && empty($this->config['useWeblinkUrl'])) {
+            if (!$this->shouldSelectContent()) {
                 $key = array_search('content', $columns);
                 if ($key !== false) {
                     unset($columns[$key]);

@@ -105,6 +105,9 @@ foreach ($tree as $year => $months) {
                 } else {
                     $resource['link'] = '';
                 }
+                // #80: content was only selected for the weblink target
+                // above; &includeContent governs its exposure.
+                $resource = $pdoFetch->hideContentUnlessIncluded($resource);
                 $tpl = $pdoFetch->defineChunk($resource);
                 $rows_day[] = $pdoFetch->getChunk($tpl, $resource);
                 $count_year++;

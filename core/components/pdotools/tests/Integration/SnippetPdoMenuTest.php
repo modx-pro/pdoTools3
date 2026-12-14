@@ -65,6 +65,16 @@ class SnippetPdoMenuTest extends ModxTestCase
             $serialized = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'serialize']);
             $this->assertSame($data, unserialize($serialized));
 
+            // #80: raw data/json/serialize returns honor &includeContent.
+            $dataHidden = $this->runPdoSnippet('pdoMenu', $base + ['return' => 'data', 'includeContent' => 0]);
+            $this->assertIsArray($dataHidden);
+            $this->assertArrayNotHasKey('content', $dataHidden[0]);
+            $this->assertArrayNotHasKey('content', $dataHidden[0]['children'][(int)$grandchild->get('id')]);
+            $jsonHidden = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'json', 'includeContent' => 0]);
+            $this->assertStringNotContainsString('"content"', $jsonHidden);
+            $jsonShown = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'json', 'includeContent' => 1]);
+            $this->assertStringContainsString('"content"', $jsonShown);
+
             $ids = (string)$this->runPdoSnippet('pdoMenu', $base + ['return' => 'ids']);
             $expectedIds = implode(',', array_map(
                 static fn (modDocument $r): string => (string)$r->get('id'),
@@ -238,6 +248,36 @@ class SnippetPdoMenuTest extends ModxTestCase
         }
 
         return $titles;
+    }
+
+    public function testIncludeContentGatesContent(): void
+    {
+        // #80: content reaches the menu row only with &includeContent=1,
+        // even though &useWeblinkUrl defaults to true and keeps the
+        // column selected for weblink targets.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pmenu80_parent', 0, $template);
+        $child = $this->createResource('Menu80Child', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+
+        try {
+            $base = [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'tpl' => '@INLINE [[+pagetitle]]|[[+content]];',
+            ];
+
+            $out = (string)$this->runPdoSnippet('pdoMenu', $base + ['includeContent' => 0]);
+            $this->assertStringContainsString('Menu80Child|[[+content]]', $out);
+            $this->assertStringNotContainsString('test resource Menu80Child', $out);
+
+            $out = (string)$this->runPdoSnippet('pdoMenu', $base + ['includeContent' => 1]);
+            $this->assertStringContainsString('Menu80Child|test resource Menu80Child', $out);
+        } finally {
+            $child->remove();
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
     }
 
     private function createResource(string $pagetitle, int $parent, int $template): modDocument

@@ -141,9 +141,13 @@ $where = [$alias . '.id:IN' => $ids];
 
 // Fields to select
 $resourceColumns = array_keys($modx->getFieldMeta($class));
-if (empty($includeContent) && empty($useWeblinkUrl)) {
+// #80: shared gate with Fetch/pdoCrumbs (content stays when included
+// or needed for a weblink target).
+if (!$pdoFetch->shouldSelectContent()) {
     $key = array_search('content', $resourceColumns);
-    unset($resourceColumns[$key]);
+    if ($key !== false) {
+        unset($resourceColumns[$key]);
+    }
 }
 $select = [$alias => implode(',', $resourceColumns)];
 
@@ -198,6 +202,9 @@ foreach ($rows as $row) {
     } else {
         $row['link'] = $pdoFetch->makeUrl($row['id'], $row);
     }
+
+    // #80: content is a weblink-target input, not output.
+    $row = $pdoFetch->hideContentUnlessIncluded($row);
 
     if (isset($prev[$row['id']])) {
         if ($return === 'data' || $return === 'json') {

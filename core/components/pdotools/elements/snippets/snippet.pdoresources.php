@@ -49,6 +49,11 @@ if (!empty($returnIds)) {
         return $output;
     }
 } elseif ($return === 'data') {
+    // #80: raw rows are still output: hide content unless included.
+    if (is_array($output)) {
+        $output = array_map([$pdoFetch, 'hideContentUnlessIncluded'], $output);
+    }
+
     return $output;
 } elseif (!empty($toSeparatePlaceholders)) {
     $modx->setPlaceholders($output, $toSeparatePlaceholders);
