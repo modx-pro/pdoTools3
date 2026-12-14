@@ -1179,11 +1179,18 @@ class CoreTools
         $cache_name = !empty($binding) && !in_array($binding, ['CHUNK', 'SNIPPET'])
             ? md5($name)
             : $name;
-        if ($cache_name[0] === '!') {
+        if (strpos($cache_name, '!') === 0) {
             $cache_name = substr($cache_name, 1);
             $cacheable = false;
         } else {
             $cacheable = true;
+        }
+        // #100: an empty element name ('@CHUNK'/'@SNIPPET'/'@TEMPLATE'
+        // without a name recurse here with '') has nothing to load;
+        // indexing it warned on PHP 8, and a hypothetical empty-name
+        // row would pollute the '' store key below.
+        if ($cache_name === '') {
+            return false;
         }
         // Load from cache
         $cache_key = !empty($propertySet)
