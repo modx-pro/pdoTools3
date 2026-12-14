@@ -70,4 +70,44 @@ class SnippetPdoTitleTest extends ModxTestCase
             $_GET = $previousGet;
         }
     }
+
+    public function testMinQueryCountsCharactersNotBytes(): void
+    {
+        // #77: &minQuery is a character threshold; Cyrillic letters
+        // are 2 bytes each in UTF-8, so strlen() let 2-character
+        // queries past the default minimum of 3.
+        $previousGet = $_GET;
+
+        try {
+            $_GET = ['query' => 'аб'];
+            $out = $this->runPdoSnippet('pdoTitle', [
+                'id' => self::$modx->resource->id,
+            ]);
+            $this->assertStringNotContainsString('«аб»', (string)$out);
+
+            $_GET = ['query' => 'абв'];
+            $out = $this->runPdoSnippet('pdoTitle', [
+                'id' => self::$modx->resource->id,
+            ]);
+            $this->assertStringContainsString('«абв»', (string)$out);
+
+            $_GET = ['query' => 'абвг'];
+            $out = $this->runPdoSnippet('pdoTitle', [
+                'id' => self::$modx->resource->id,
+                'minQuery' => 5,
+            ]);
+            $this->assertStringNotContainsString('«абвг»', (string)$out);
+
+            // A non-string query value is skipped by the gate instead
+            // of fataling (#77 review; previously strlen(array)).
+            $_GET = ['query' => ['StandText77']];
+            $out = $this->runPdoSnippet('pdoTitle', [
+                'id' => self::$modx->resource->id,
+            ]);
+            $this->assertIsString($out);
+            $this->assertStringNotContainsString('«StandText77»', (string)$out);
+        } finally {
+            $_GET = $previousGet;
+        }
+    }
 }

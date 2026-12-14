@@ -65,8 +65,19 @@ if (empty($pagetitle)) {
 }
 
 // Add search request if exists
-if (!empty($_GET[$queryVarKey]) && strlen($_GET[$queryVarKey]) >= $minQuery && !empty($tplSearch)) {
-    $queryValue = $modx->stripTags($_GET[$queryVarKey]);
+// #77: the &minQuery threshold counts characters, not bytes: for
+// multibyte queries (e.g. Cyrillic, several bytes per character in
+// UTF-8) strlen() let the segment in below the documented minimum.
+$query = $_GET[$queryVarKey] ?? '';
+$queryLength = 0;
+if (is_string($query) && $query !== '') {
+    $charset = $modx->getOption('modx_charset', null, 'UTF-8') ?: 'UTF-8';
+    $queryLength = function_exists('mb_strlen')
+        ? mb_strlen($query, $charset)
+        : strlen($query);
+}
+if (is_string($query) && !empty($query) && $queryLength >= $minQuery && !empty($tplSearch)) {
+    $queryValue = $modx->stripTags($query);
     // #76: pass the query under its configured key plus the canonical
     // 'query' and the legacy 'mse2_query' names (duplicates collapse
     // in the array), so custom templates written against any of the
