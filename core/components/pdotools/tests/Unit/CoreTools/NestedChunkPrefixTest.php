@@ -146,4 +146,77 @@ class NestedChunkPrefixTest extends TestCase
 
         $this->assertSame('', $output);
     }
+
+    public function testParseChunkTreatsZeroContentAsContent(): void
+    {
+        // #85: content '0' is valid content; empty() called it missing
+        // and parseChunk returned the properties dump instead.
+        $tools = $this->toolsForChunk('0');
+
+        $this->assertSame('0', $tools->parseChunk('testchunk45', ['x' => 1]));
+        $this->assertSame('0', $tools->parseChunk('testchunk45'));
+
+        // An actually empty chunk still takes the dump branch.
+        $emptyTools = $this->toolsForChunk('');
+        $dump = $emptyTools->parseChunk('testchunk45', ['x' => 1]);
+        $this->assertStringContainsString('&#91;x&#93; =&gt; 1', $dump);
+    }
+
+    public function testParseChunkInlineZeroIsContent(): void
+    {
+        // #85: the exact repro from the issue through the @INLINE path.
+        $modx = new class extends \MODX\Revolution\modX {
+            public function newObject($class, $fields = [])
+            {
+                $object = new class {
+                    private $content = '';
+                    private $fields = [];
+
+                    public function setContent($content)
+                    {
+                        $this->content = $content;
+                    }
+
+                    public function getContent()
+                    {
+                        return $this->content;
+                    }
+
+                    public function setProperties($properties)
+                    {
+                    }
+
+                    public function getProperties()
+                    {
+                        return [];
+                    }
+
+                    public function getPropertySet($name)
+                    {
+                        return [];
+                    }
+
+                    public function get($key)
+                    {
+                        return $this->fields[$key] ?? null;
+                    }
+
+                    public function set($key, $value)
+                    {
+                        $this->fields[$key] = $value;
+                    }
+                };
+                foreach ((array)$fields as $key => $value) {
+                    $object->set($key, $value);
+                }
+
+                return $object;
+            }
+        };
+        $modx->config['pdotools_fenom_default'] = false;
+        $tools = new CoreTools($modx, ['useFenom' => false]);
+
+        $this->assertSame('0', $tools->parseChunk('@INLINE 0', ['x' => 1]));
+        $this->assertSame('0', $tools->parseChunk('@INLINE 0'));
+    }
 }

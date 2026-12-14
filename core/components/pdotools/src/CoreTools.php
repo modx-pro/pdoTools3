@@ -911,7 +911,8 @@ class CoreTools
         if (!empty($name)) {
             $chunk = $this->_loadElement($name, 'modChunk', $properties);
         }
-        if (empty($name) || empty($chunk['content'])) {
+        // #85: '0' is valid content; empty() would treat it as missing.
+        if (empty($name) || (($chunk['content'] ?? '') === '')) {
             return !empty($properties)
                 ? str_replace(['[', ']', '`'], ['&#91;', '&#93;', '&#96;'],
                     htmlentities(print_r($properties, true), ENT_QUOTES, 'UTF-8'))
