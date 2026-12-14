@@ -1185,11 +1185,15 @@ class CoreTools
         } else {
             $cacheable = true;
         }
-        // #100: an empty element name ('@CHUNK'/'@SNIPPET'/'@TEMPLATE'
-        // without a name recurse here with '') has nothing to load;
-        // indexing it warned on PHP 8, and a hypothetical empty-name
-        // row would pollute the '' store key below.
+        // #100: an empty element name ('@CHUNK'/'@SNIPPET' without a
+        // name recurse here with ''; '@TEMPLATE' only when the row
+        // gives no template) has nothing to load; indexing it warned
+        // on PHP 8, and a hypothetical empty-name row would pollute
+        // the '' store key below. The md5() names above can never be
+        // empty, so only plain names reach this guard.
         if ($cache_name === '') {
+            $this->addTime('Could not load or create "' . $type . '" with name "' . $name . '".');
+
             return false;
         }
         // Load from cache

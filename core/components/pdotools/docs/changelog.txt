@@ -108,7 +108,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#99] [CoreTools] `@FILE` elements whose whole content is `'0'` (or empty) were never created: `_loadElement()` checked the `file_get_contents()` result as a boolean, and `'0'`/`''` are falsy in PHP, so loading returned `false` and `parseChunk()` showed the properties dump instead. The read result is now checked strictly against `false`; an empty file loads as an empty element (visible through `getChunk()`, while `parseChunk()` keeps dumping on empty content via the `=== ''` gate from #85).
 
-- [#100] [CoreTools] An empty element name (`@CHUNK`/`@SNIPPET`/`@TEMPLATE` without a name recurse into `_loadElement()` with `''`) raised `Warning: Uninitialized string offset 0` on PHP 8 at the `$cache_name[0] === '!'` check, and a hypothetical empty-name element row could be returned and cached under the `''` store key. The `!` check uses `strpos(...) === 0` again (2.x parity) and an empty name now returns `false` before the store lookup; the `!` uncacheable prefix is unchanged on real names.
+- [#100] [CoreTools] An empty element name (`@CHUNK`/`@SNIPPET` without a name recurse into `_loadElement()` with `''`; `@TEMPLATE` only when the row gives no template) raised `Warning: Uninitialized string offset 0` on PHP 8 at the `$cache_name[0] === '!'` check, and a hypothetical empty-name element row could be returned and cached under the `''` store key. The `!` check uses `strpos(...) === 0` again (2.x parity) and an empty name now returns `false` (with the usual timings entry) before the store lookup; the `!` uncacheable prefix is unchanged on real names.
 
 ### Changed
 
