@@ -1405,20 +1405,44 @@ class CoreTools
     {
         $time = microtime(true);
         $prepare = $process = $prepareTypes = [];
-        if (!empty($this->config['includeTVs']) && (!empty($this->config['prepareTVs']) || !empty($this->config['processTVs']))) {
+        $tvs = [];
+        // #89: programmatic callers may pass prepare/process as arrays;
+        // normalize to the CSV/'1' forms the checks below expect
+        // (Fetch does this in normalizeIncludeTVList(), direct
+        // CoreTools use does not go through Fetch).
+        $normalizeMode = static function ($value) {
+            if (!is_array($value)) {
+                return $value;
+            }
+            $names = array_values(array_filter(array_map(
+                static fn($v): string => is_scalar($v) ? trim((string)$v) : '',
+                $value
+            ), static fn($n): bool => $n !== ''));
+
+            return $names === ['1'] ? '1' : implode(',', $names);
+        };
+        $prepareRaw = $normalizeMode($this->config['prepareTVs'] ?? '');
+        $processRaw = $normalizeMode($this->config['processTVs'] ?? '');
+        if (!empty($this->config['includeTVs']) && (!empty($prepareRaw) || !empty($processRaw))) {
             $tvs = array_map('trim', explode(',', $this->config['includeTVs']));
-            $prepare = ($this->config['prepareTVs'] == 1)
+            $prepare = ($prepareRaw == 1)
                 ? $tvs
-                : array_map('trim', explode(',', $this->config['prepareTVs']));
+                : array_map('trim', explode(',', $prepareRaw));
             $prepareTypes = array_map('trim',
                 explode(',', $this->modx->getOption('manipulatable_url_tv_output_types', null, 'image,file')));
-            $process = ($this->config['processTVs'] == 1)
+            $process = ($processRaw == 1)
                 ? $tvs
-                : array_map('trim', explode(',', $this->config['processTVs']));
+                : array_map('trim', explode(',', $processRaw));
 
             $prepare = array_flip($prepare);
             $prepareTypes = array_flip($prepareTypes);
             $process = array_flip($process);
+        } elseif (!empty($prepareRaw) || !empty($processRaw)) {
+            // #89: preparation requested but nothing is included
+            // (the '=1' form without includeTVs): say so in the
+            // timings log instead of silently ignoring it. Visible
+            // only via showLog, so default calls stay quiet in logs.
+            $this->addTime('prepareTVs/processTVs ignored: includeTVs is empty');
         }
 
         foreach ($rows as & $row) {

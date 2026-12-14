@@ -133,25 +133,54 @@ class Fetch extends CoreTools
      */
     protected function normalizeIncludeTVList()
     {
+        $merge = static function (array $list, array $extra): array {
+            return array_values(array_unique(array_merge($list, $extra)));
+        };
         $tvList = is_numeric($this->config['includeTVs'] ?? null)
             ? []
             : $this->normalizeTVList($this->config['includeTVs'] ?? '');
+        // Live hierarchy check (not the cached ancestry property):
+        // the class config may have been changed through the config()
+        // setter meanwhile. getAncestry() additionally resolves the
+        // legacy short class names ('modResource', package shorts)
+        // that is_a() misses without a global class alias.
+        $class = $this->config['class'] ?? '';
+        $isResourceClass = is_string($class) && $class !== '' && (
+            is_a($class, modResource::class, true)
+            || in_array(modResource::class, $this->modx->getAncestry($class) ?: [], true)
+        );
         $aliasList = isset($this->config['includeTVList']) ? $this->normalizeTVList($this->config['includeTVList']) : [];
         if ($aliasList !== []) {
-            $class = $this->config['class'] ?? '';
-            // Live hierarchy check (not the cached ancestry property):
-            // the class config may have been changed through the config()
-            // setter meanwhile. getAncestry() additionally resolves the
-            // legacy short class names ('modResource', package shorts)
-            // that is_a() misses without a global class alias.
-            $isResourceClass = is_string($class) && $class !== '' && (
-                is_a($class, modResource::class, true)
-                || in_array(modResource::class, $this->modx->getAncestry($class) ?: [], true)
-            );
             if ($isResourceClass) {
                 $this->warnDeprecatedAlias('includeTVList', 'includeTVs', 'Fetch');
             }
-            $tvList = array_values(array_unique(array_merge($tvList, $aliasList)));
+            $tvList = $merge($tvList, $aliasList);
+        }
+        // #89: TVs named explicitly in prepareTVs/processTVs must be
+        // selected or preparation silently does nothing. The string
+        // '1' form ("all included TVs") stays as is; prepareRows()
+        // notes in the timings log when that list ends up empty.
+        // Resource classes only (pdoUsers unsets these params anyway,
+        // and selecting TVs for other classes only logs errors).
+        foreach (['prepareTVs', 'processTVs'] as $key) {
+            $value = $this->config[$key] ?? '';
+            if (is_array($value)) {
+                $names = array_values(array_filter(
+                    $this->normalizeTVList($value),
+                    static fn($n): bool => $n !== '0'
+                ));
+                // Keep prepareRows() string-based: ['1'] becomes the
+                // '=1' form, other lists become CSV.
+                $this->config[$key] = $names === ['1'] ? '1' : implode(',', $names);
+                $value = $this->config[$key];
+            }
+            if ($isResourceClass && is_string($value) && $value !== '' && $value != 1) {
+                $names = array_values(array_filter(
+                    $this->normalizeTVList($value),
+                    static fn($n): bool => $n !== '0'
+                ));
+                $tvList = $merge($tvList, $names);
+            }
         }
         $this->config['includeTVs'] = implode(',', $tvList);
         unset($this->config['includeTVList']);
