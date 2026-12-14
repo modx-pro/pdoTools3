@@ -216,3 +216,9 @@ $_lang['pdotools_prop_twitterSite'] = 'twitter:site-Wert (Platzhalter seoTwitter
 $_lang['pdotools_prop_jsonLd'] = 'JSON-LD-Platzhalter aufbauen (WebPage + BreadcrumbList über die Elternkette).';
 $_lang['pdotools_prop_tplJsonLd'] = 'Optionales eigenes JSON-LD-Template. Die Snippet-Platzhalter sind darin verfuegbar (seoTitle/seoDescription dort ohne HTML-Escaping).';
 $_lang['pdotools_prop_tplHead'] = 'Optionales Template für einen fertigen <head>-Block: wenn gesetzt, gibt das Snippet den gerenderten Block statt eines leeren Strings zurück. Funktioniert sowohl mit MODX [[+...]] als auch mit Fenom {$...} Platzhaltern.';
+// pdoRelated (#146)
+$_lang['pdotools_prop_tvs'] = 'Kommagetrennte TV-Namen zum Vergleich. Werte werden als Ganzes verglichen (Multiselect-Elemente einzeln): getrimmt, für Zeichenketten ohne Groß-/Kleinschreibung, für Zahlen numerisch. Leer bei deaktiviertem byParent ergibt ein leeres Ergebnis.';
+$_lang['pdotools_prop_byParent'] = 'Einen gemeinsamen Elternteil ebenfalls als einen Treffer zählen.';
+$_lang['pdotools_prop_minMatches'] = 'Mindestanzahl an Treffern für einen Kandidaten.';
+$_lang['pdotools_prop_poolLimit'] = 'Maximale Anzahl der vor dem Zählen/Sortieren geladenen Kandidaten (je Pool: nach TVs und nach Elternteil). 0 bedeutet unbegrenzt.';
+$_lang['pdotools_prop_sameClass'] = 'Kandidaten auf die Klasse der Quellressource beschränken.';
