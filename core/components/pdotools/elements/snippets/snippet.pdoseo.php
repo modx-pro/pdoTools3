@@ -103,6 +103,22 @@ $charset = (string)$modx->getOption('modx_charset', null, 'UTF-8');
 $escape = static function ($text) {
     return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
 };
+// #145: a template starting with a JSON object ('{"...') containing
+// Fenom variables makes the Fenom tokenizer choke on the leading
+// brace. Swap that first brace for a sentinel while rendering and
+// restore it afterwards (the rest renders as usual, both syntaxes).
+$renderTemplate = static function ($template, array $placeholders) use ($pdoFetch, $fastMode) {
+    $template = (string)$template;
+    $sentinel = "\u{E000}pdoseoLB\u{E001}";
+    $guarded = preg_match('/^(\s*(?:@[A-Z]+\s*)?)(\{")/', $template, $matches) === 1
+        && strpos($template, '{$') !== false;
+    if ($guarded) {
+        $template = $matches[1] . $sentinel . substr($template, strlen($matches[0]) - 1);
+    }
+    $rendered = (string)$pdoFetch->getChunk($template, $placeholders, $fastMode);
+
+    return $guarded ? str_replace($sentinel, '{', $rendered) : $rendered;
+};
 
 // -- title --
 if ($usePdoTitle) {
@@ -112,9 +128,9 @@ if ($usePdoTitle) {
         'queryVarKey' => $queryKey,
     ]);
 } else {
-    $rawTitle = (string)$pdoFetch->getChunk($titleTpl, array_merge($resource->toArray(), [
+    $rawTitle = $renderTemplate($titleTpl, array_merge($resource->toArray(), [
         'site_name' => $seo['seoSiteName'],
-    ]), $fastMode);
+    ]));
     if ($stripTags) {
         $rawTitle = $cleanText($rawTitle);
     }
@@ -123,9 +139,9 @@ if ($usePdoTitle) {
 // -- description: first non-empty value of the field/TV chain --
 $rawDescription = '';
 if ($descriptionTpl !== '') {
-    $rawDescription = (string)$pdoFetch->getChunk($descriptionTpl, array_merge($resource->toArray(), [
+    $rawDescription = $renderTemplate($descriptionTpl, array_merge($resource->toArray(), [
         'site_name' => $seo['seoSiteName'],
-    ]), $fastMode);
+    ]));
 } else {
     foreach (array_map('trim', explode(',', (string)$descriptionFields)) as $fieldName) {
         $rawDescription = $fieldValue($fieldName);
@@ -239,7 +255,7 @@ $seo['seoModifiedTime'] = $seoModifiedTime;
 // -- JSON-LD: WebPage + BreadcrumbList over the parent chain --
 if ($jsonLdEnabled) {
     if ($tplJsonLd !== '') {
-        $seo['jsonLd'] = (string)$pdoFetch->getChunk($tplJsonLd, $seo, $fastMode);
+        $seo['jsonLd'] = $renderTemplate($tplJsonLd, $seo);
     } else {
         $webPage = [
             '@type' => 'WebPage',
@@ -304,7 +320,7 @@ if ($tplHead === '') {
     return '';
 }
 
-$output = (string)$pdoFetch->getChunk($tplHead, $seo, $fastMode);
+$output = $renderTemplate($tplHead, $seo);
 if (!empty($toPlaceholder)) {
     $modx->setPlaceholder($toPlaceholder, $output);
 

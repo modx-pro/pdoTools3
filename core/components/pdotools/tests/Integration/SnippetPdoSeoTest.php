@@ -20,9 +20,16 @@ class SnippetPdoSeoTest extends ModxTestCase
         'seoPublishedTime', 'seoModifiedTime', 'jsonLd', 'seoHeadBlock',
     ];
 
+    private ?modDocument $previousResource = null;
+
+    private ?modTemplateVar $ogImageTv = null;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->previousResource = self::$modx->resource instanceof modDocument
+            ? self::$modx->resource
+            : null;
         foreach ($this->placeholderKeys as $key) {
             $this->previousPlaceholders[$key] = self::$modx->getPlaceholder($key);
         }
@@ -30,6 +37,21 @@ class SnippetPdoSeoTest extends ModxTestCase
 
     protected function tearDown(): void
     {
+        self::$modx->resource = $this->previousResource;
+        // #145: a leftover og_image TV rendered through a second
+        // modX instance fatals the whole suite on re-runs (render
+        // class redeclare) — remove the TV and its values.
+        if ($this->ogImageTv) {
+            $values = self::$modx->getCollection(modTemplateVarResource::class, [
+                'tmplvarid' => $this->ogImageTv->get('id'),
+            ]);
+            foreach ($values ?: [] as $value) {
+                $value->remove();
+            }
+            $this->ogImageTv->remove();
+            $this->ogImageTv = null;
+            self::$modx->cacheManager->clearCache();
+        }
         foreach ($this->previousPlaceholders as $key => $value) {
             self::$modx->setPlaceholder($key, $value);
         }
@@ -45,6 +67,8 @@ class SnippetPdoSeoTest extends ModxTestCase
         // stripped, the image is absolutized.
         $tree = $this->createTree();
         try {
+            // pdoTitle builds its crumbs for the current resource.
+            self::$modx->resource = $tree['child'];
             $out = $this->runPdoSnippet('pdoSeo', ['id' => $tree['child']->get('id')]);
             $this->assertSame('', (string)$out);
 
@@ -150,7 +174,8 @@ class SnippetPdoSeoTest extends ModxTestCase
             $this->assertTrue(mb_check_encoding($description, 'UTF-8'));
             $this->assertLessThanOrEqual(23, mb_strlen($description, 'UTF-8'));
             $this->assertStringStartsWith('Описание', $description);
-            $this->assertStringNotContainsString('сорок', $description);
+            $this->assertStringEndsWith('…', $description);
+            $this->assertStringNotContainsString('длинное', $description);
         } finally {
             $this->removeTree($tree);
         }
@@ -178,7 +203,8 @@ class SnippetPdoSeoTest extends ModxTestCase
             'pagetitle' => 'Seo "Quoted" <em>145</em>',
             'introtext' => 'Описание сорок пять длинное описание для обрезки текста',
         ]);
-        $this->setTvValue($this->ensureTv('og_image'), (int)$child->get('id'), '/assets/img/seo145.jpg');
+        $this->ogImageTv = $this->ensureTv('og_image');
+        $this->setTvValue($this->ogImageTv, (int)$child->get('id'), '/assets/img/seo145.jpg');
         self::$modx->cacheManager->clearCache();
         self::$modx->getContext('web')->prepare(true);
 
