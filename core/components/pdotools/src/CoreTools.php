@@ -114,7 +114,16 @@ class CoreTools
         $this->config['useFenomMODX'] = $this->modx->getOption('pdotools_fenom_modx', null, false);
         $this->config['useFenomPHP'] = $this->modx->getOption('pdotools_fenom_php', null, false);
         $this->config['useFenomSafeInput'] = $this->modx->getOption('pdotools_fenom_safe_input', null, true);
-        $this->config['filterPath'] = $this->modx->getOption('pdotools_filter_path', null, true);
+        // #151: like elementsPath (#44), a per-call filterPath wins
+        // over the system setting — including '0'/0/false, which are
+        // meaningful off-values here, so the #44 is_string guard does
+        // not apply. Only an absent, null or empty-string value falls
+        // back to the setting.
+        if (!array_key_exists('filterPath', $config) || $config['filterPath'] === null || $config['filterPath'] === '') {
+            $this->config['filterPath'] = $this->modx->getOption('pdotools_filter_path', null, true);
+        } else {
+            $this->config['filterPath'] = filter_var($config['filterPath'], FILTER_VALIDATE_BOOLEAN);
+        }
 
         // Chunk file extensions
         $this->config['chunkExtensions'] = explode(',', str_replace(' ', '', $this->modx->getOption('pdotools_file_chunk_extensions', null, 'html,tpl')));
@@ -1233,9 +1242,19 @@ class CoreTools
                 if (strpos($path, MODX_BASE_PATH) === false && strpos($path, './') === 0) {
                     $path = MODX_BASE_PATH . $path;
                 }
-                $path = $this->config['filterPath'] ? preg_replace(["/\.*[\/|\\\]/i", "/[\/|\\\]+/i"], ['/', '/'], $path . $filename) : $path . $filename;
+                // #151: with filtering on, resolve the path instead of
+                // stripping dots (the old regex mangled '../' anywhere
+                // in the concatenated string). '..' segments staying
+                // inside the elements path resolve normally; escapes
+                // are refused like missing files below. Point
+                // elementsPath at an outside-base directory directly
+                // (plain file names keep working), or pass
+                // &filterPath=0 to load beyond the root.
+                $path = $this->config['filterPath']
+                    ? $this->resolveFilteredElementPath($path, $filename)
+                    : $path . $filename;
                 //$rel_path = str_replace([MODX_BASE_PATH, MODX_CORE_PATH], '', $path);
-                if (!file_exists($path)) {
+                if ($path === false || !file_exists($path)) {
                     $message = 'Could not find the element file "' . $content . '".';
                     $this->modx->log(MODX_LOG_LEVEL_ERROR, $message);
                     $this->addTime($message);
@@ -2103,6 +2122,37 @@ class CoreTools
                 unset($this->tags[$hash]);
             }
         }
+    }
+
+    /**
+     * Resolve an @FILE name inside the elements path (#151).
+     *
+     * With filterPath on, the file must live under the elements
+     * path root itself: '..' segments that stay inside resolve
+     * normally, escapes return false and are reported by the caller
+     * exactly like a missing file.
+     *
+     * @param string $elementsPath
+     * @param string $filename
+     * @return string|false Resolved absolute path, or false when the
+     *                      root is missing or the file escapes it
+     */
+    private function resolveFilteredElementPath($elementsPath, $filename)
+    {
+        $rootPath = realpath($elementsPath);
+        if ($rootPath === false) {
+            return false;
+        }
+        $resolvedPath = realpath($elementsPath . $filename);
+        if ($resolvedPath === false) {
+            return false;
+        }
+        if ($resolvedPath === $rootPath) {
+            return $resolvedPath;
+        }
+        $rootPrefix = rtrim($rootPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+
+        return strpos($resolvedPath, $rootPrefix) === 0 ? $resolvedPath : false;
     }
 
     /**
