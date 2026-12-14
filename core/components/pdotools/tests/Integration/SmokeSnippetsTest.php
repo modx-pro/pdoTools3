@@ -659,6 +659,48 @@ class SmokeSnippetsTest extends ModxTestCase
         $this->assertSame([], $rows);
     }
 
+    public function testSmokePdoCalendar(): void
+    {
+        // #147: range mode over the smoke date TV (child A carries
+        // 2024-01-15), data tree shape, and the month navigation
+        // placeholders.
+        $data = $this->runPdoSnippet('pdoCalendar', [
+            'parents' => $this->parentId,
+            'depth' => 0,
+            'dateTv' => 'SmokeDate',
+            'mode' => 'range',
+            'dateFrom' => '2024-01-01',
+            'dateTo' => '2024-01-31',
+            'return' => 'data',
+        ]);
+        $this->assertIsArray($data);
+        $titles = [];
+        foreach ($data as $dayRows) {
+            foreach ((array)$dayRows as $row) {
+                $titles[] = $row['pagetitle'] ?? '';
+            }
+        }
+        $this->assertSame(['SmokeChildA'], $titles);
+        $this->assertArrayHasKey('2024-01-15', $data);
+        $this->assertSame('13:45', $data['2024-01-15'][0]['eventTime']);
+
+        $_GET['year'] = '2024';
+        $_GET['month'] = '1';
+        try {
+            $out = (string)$this->runPdoSnippet('pdoCalendar', [
+                'parents' => $this->parentId,
+                'depth' => 0,
+                'dateTv' => 'SmokeDate',
+                'tplEvent' => '@INLINE [[+pagetitle]];',
+            ]);
+            $this->assertStringContainsString('SmokeChildA;', $out);
+            $this->assertStringContainsString('year=2023', (string)self::$modx->getPlaceholder('calPrev'));
+            $this->assertStringContainsString('year=2024', (string)self::$modx->getPlaceholder('calNext'));
+        } finally {
+            unset($_GET['year'], $_GET['month']);
+        }
+    }
+
     public function testSmokePdoSitemap(): void
     {
         // Data return (safe in-process mode).

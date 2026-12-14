@@ -57,3 +57,4 @@ $_lang['setting_pdotools_menubuilder_class'] = 'Klasse des MenuBuilder-Dienstes'
 $_lang['setting_pdotools_menubuilder_class_desc'] = 'Klassenname (oder Unterklasse) für den MenuBuilder-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';
 $_lang['setting_pdotools_fenom_class'] = 'Klasse des Fenom-Dienstes';
 $_lang['setting_pdotools_fenom_class_desc'] = 'Klassenname (oder Unterklasse) für den Fenom-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';
+

@@ -57,3 +57,4 @@ $_lang['setting_pdotools_menubuilder_class'] = 'Класс сервиса MenuBu
 $_lang['setting_pdotools_menubuilder_class_desc'] = 'Имя класса (или подкласса) сервиса MenuBuilder. Несуществующий или посторонний класс: используется класс по умолчанию.';
 $_lang['setting_pdotools_fenom_class'] = 'Класс сервиса Fenom';
 $_lang['setting_pdotools_fenom_class_desc'] = 'Имя класса (или подкласса) сервиса Fenom. Несуществующий или посторонний класс: используется класс по умолчанию.';
+

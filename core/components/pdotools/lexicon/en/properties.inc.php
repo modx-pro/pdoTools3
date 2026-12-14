@@ -222,3 +222,21 @@ $_lang['pdotools_prop_byParent'] = 'Count a shared parent as one match as well.'
 $_lang['pdotools_prop_minMatches'] = 'Minimal number of matches for a candidate to be included.';
 $_lang['pdotools_prop_poolLimit'] = 'Maximal number of candidates fetched before counting/sorting (per pool: by TVs and by parent). 0 means unlimited.';
 $_lang['pdotools_prop_sameClass'] = 'Restrict candidates to the source resource class.';
+
+// pdoCalendar (#147)
+$_lang['pdotools_prop_dateTv'] = 'TV with the event date (timestamp or readable date/time). Empty or unknown TV falls back to dateField for all rows.';
+$_lang['pdotools_prop_endDateTv'] = 'Optional TV with the event end date; the event is shown on every day of its range. Empty/invalid values mean a single-day event.';
+$_lang['pdotools_prop_mode'] = 'month: one month with prev/next navigation; upcoming: nearest events; range: explicit dateFrom/dateTo range.';
+$_lang['pdotools_prop_year'] = 'Year for mode=month. 0/empty takes it from the URL (yearKey) or the current period.';
+$_lang['pdotools_prop_month'] = 'Month (1-12) for mode=month. 0/empty takes it from the URL (monthKey) or the current period.';
+$_lang['pdotools_prop_yearKey'] = 'URL parameter name carrying the year for month navigation.';
+$_lang['pdotools_prop_monthKey'] = 'URL parameter name carrying the month for month navigation.';
+$_lang['pdotools_prop_dateFrom'] = 'Explicit period start for mode=range (and the lower bound override for mode=upcoming).';
+$_lang['pdotools_prop_dateTo'] = 'Explicit period end for mode=range (and the upper bound override for mode=upcoming).';
+$_lang['pdotools_prop_daysAhead'] = 'For mode=upcoming: events from today this many days ahead (overridden by explicit dateFrom/dateTo).';
+$_lang['pdotools_prop_includePast'] = 'For mode=upcoming: do not drop past events.';
+$_lang['pdotools_prop_showEmptyDays'] = 'Render days without events through tplEmptyDay (calendar grids).';
+$_lang['pdotools_prop_tplEvent'] = 'Event template inside a day. Placeholders: resource fields plus eventDate, eventTime, day, month, year, weekday, isWeekend, idx.';
+$_lang['pdotools_prop_tplEmptyDay'] = 'Template for a day without events (used when showEmptyDays is on).';
+$_lang['pdotools_prop_calendar_tplDay'] = 'Day template. Placeholders: day, month, year, weekday, date, isWeekend, events (imploded rendered events), count.';
+$_lang['pdotools_prop_calendar_tplOuter'] = 'Optional whole-period template. Placeholders: output, title, year, month, prev, next. Works with both MODX [[+...]] and Fenom {$...} placeholders.';

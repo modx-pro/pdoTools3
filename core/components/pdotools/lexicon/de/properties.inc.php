@@ -222,3 +222,21 @@ $_lang['pdotools_prop_byParent'] = 'Einen gemeinsamen Elternteil ebenfalls als e
 $_lang['pdotools_prop_minMatches'] = 'Mindestanzahl an Treffern für einen Kandidaten.';
 $_lang['pdotools_prop_poolLimit'] = 'Maximale Anzahl der vor dem Zählen/Sortieren geladenen Kandidaten (je Pool: nach TVs und nach Elternteil). 0 bedeutet unbegrenzt.';
 $_lang['pdotools_prop_sameClass'] = 'Kandidaten auf die Klasse der Quellressource beschränken.';
+
+// pdoCalendar (#147)
+$_lang['pdotools_prop_dateTv'] = 'TV mit dem Event-Datum (Zeitstempel oder lesbares Datum/Uhrzeit). Leer oder unbekannt schaltet alle Zeilen auf dateField zurück.';
+$_lang['pdotools_prop_endDateTv'] = 'Optionales TV mit dem Enddatum; das Event wird an jedem Tag seines Bereichs gezeigt. Leere/ungültige Werte bedeuten ein eintägiges Event.';
+$_lang['pdotools_prop_mode'] = 'month: ein Monat mit Vor-/Zurück-Navigation; upcoming: nächste Events; range: expliziter Bereich dateFrom/dateTo.';
+$_lang['pdotools_prop_year'] = 'Jahr für Modus month. 0/leer wird aus der URL (yearKey) oder der laufenden Periode genommen.';
+$_lang['pdotools_prop_month'] = 'Monat (1–12) für Modus month. 0/leer wird aus der URL (monthKey) oder der laufenden Periode genommen.';
+$_lang['pdotools_prop_yearKey'] = 'Name des URL-Parameters mit dem Jahr für die Monatsnavigation.';
+$_lang['pdotools_prop_monthKey'] = 'Name des URL-Parameters mit dem Monat für die Monatsnavigation.';
+$_lang['pdotools_prop_dateFrom'] = 'Expliziter Periodenstart für Modus range (und untere Grenze für upcoming).';
+$_lang['pdotools_prop_dateTo'] = 'Explizites Periodenende für Modus range (und obere Grenze für upcoming).';
+$_lang['pdotools_prop_daysAhead'] = 'Für Modus upcoming: Events ab heute um so viele Tage voraus (überschrieben durch explizite dateFrom/dateTo).';
+$_lang['pdotools_prop_includePast'] = 'Für Modus upcoming: vergangene Events nicht verwerfen.';
+$_lang['pdotools_prop_showEmptyDays'] = 'Tage ohne Events über tplEmptyDay rendern (Kalenderraster).';
+$_lang['pdotools_prop_tplEvent'] = 'Event-Template innerhalb eines Tages. Platzhalter: Ressourcenfelder plus eventDate, eventTime, day, month, year, weekday, isWeekend, idx.';
+$_lang['pdotools_prop_tplEmptyDay'] = 'Template für einen Tag ohne Events (bei aktiviertem showEmptyDays).';
+$_lang['pdotools_prop_calendar_tplDay'] = 'Tages-Template. Platzhalter: day, month, year, weekday, date, isWeekend, events (Events mit outputSeparator verbunden), count.';
+$_lang['pdotools_prop_calendar_tplOuter'] = 'Optionales Template für die gesamte Periode. Platzhalter: output, title, year, month, prev, next. Funktioniert sowohl mit MODX [[+...]] als auch mit Fenom {$...} Platzhaltern.';
