@@ -106,6 +106,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#97] [Fenom] The `file:` provider silently substituted `MODX_CORE_PATH . 'cache/'` when the configured elements directory did not exist, so templates were read from the wrong place with nothing in the log. The fallback stays (the Fenom base provider throws on a missing directory), but it is now warned about once per missing path per process, naming both the requested directory and the fallback; `CoreTools::getFenom()` compares requested elements paths instead of re-deriving the fallback.
 
+- [#99] [CoreTools] `@FILE` elements whose whole content is `'0'` (or empty) were never created: `_loadElement()` checked the `file_get_contents()` result as a boolean, and `'0'`/`''` are falsy in PHP, so loading returned `false` and `parseChunk()` showed the properties dump instead. The read result is now checked strictly against `false`; an empty file loads as an empty element (visible through `getChunk()`, while `parseChunk()` keeps its empty-content dump branch from #85).
+
 ### Changed
 
 - [Fenom] Upgraded Fenom to 3.1.1 (PHP 8.2+ required; PHPUnit 10): typed `setCompileDir()`/provider signatures, snippet-as-modifier fallback via `getModifier()` (no parent `_loadModifier(null)` TypeError on template reload), Chunk/Template providers share `ElementProvider` with stable mtimes, and `useFenomCache` now drives Fenom's native file-cache options only (the MODX compile-cache eval path is removed). `strftime()` is gone from pdoArchive dates (`formatDateTime()`, #54).

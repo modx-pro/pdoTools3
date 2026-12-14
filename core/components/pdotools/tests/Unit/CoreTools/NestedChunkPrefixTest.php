@@ -136,6 +136,44 @@ class NestedChunkPrefixTest extends TestCase
         $this->assertStringContainsString('<!--pdotools_x', $output);
     }
 
+    public function testParseChunkFileWithZeroContent(): void
+    {
+        // #99: a @FILE element whose whole content is '0' must load
+        // (file_get_contents result was checked as a boolean).
+        $dir = sys_get_temp_dir() . '/pdotools99-' . uniqid('', true);
+        mkdir($dir, 0777, true);
+        file_put_contents($dir . '/zero99.tpl', '0');
+        file_put_contents($dir . '/empty99.tpl', '');
+
+        try {
+            $modx = new class extends \MODX\Revolution\modX {
+                public function newObject($class, $fields = [])
+                {
+                    // Stub modChunk has no set(): name is a public property.
+                    $object = new \MODX\Revolution\modChunk();
+                    $object->name = (string)($fields['name'] ?? '');
+
+                    return $object;
+                }
+            };
+            $modx->config['pdotools_fenom_default'] = false;
+            $tools = new CoreTools($modx, [
+                'useFenom' => false,
+                'elementsPath' => $dir . '/',
+            ]);
+
+            $this->assertSame('0', $tools->parseChunk('@FILE zero99.tpl', ['x' => 1]));
+            $this->assertSame('0', $tools->parseChunk('@FILE zero99.tpl'));
+            // Empty file: element loads with empty content; parseChunk's
+            // dump branch (gate from #85) still applies, getChunk does not dump.
+            $this->assertSame('', $tools->getChunk('@FILE empty99.tpl', ['x' => 1]));
+        } finally {
+            @unlink($dir . '/zero99.tpl');
+            @unlink($dir . '/empty99.tpl');
+            @rmdir($dir);
+        }
+    }
+
     public function testMissingPropertyIsTreatedAsEmpty(): void
     {
         $tools = $this->toolsForChunk(
