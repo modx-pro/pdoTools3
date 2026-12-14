@@ -237,6 +237,16 @@ class NestedChunkPrefixTest extends TestCase
             $this->assertSame('INSIDE151', $filtered->parseChunk('@FILE inside151.tpl'));
             $this->assertSame('INSIDE151', $filtered->parseChunk('@FILE sub\\..\\inside151.tpl'));
             $this->assertSame('', $filtered->parseChunk('@FILE ../outside151.tpl'));
+            // Missing file under the root: same refusal path.
+            $this->assertSame('', $filtered->parseChunk('@FILE missing151.tpl'));
+
+            // Missing elements root entirely: same refusal again.
+            $rootless = new CoreTools($modx, [
+                'useFenom' => false,
+                'elementsPath' => $base . '/no-such-root/',
+                'filterPath' => true,
+            ]);
+            $this->assertSame('', $rootless->parseChunk('@FILE inside151.tpl'));
             // Sibling directory sharing the root name prefix is outside.
             $this->assertSame('', $filtered->parseChunk('@FILE ../root-evil/evil151.tpl'));
             // The root directory itself is not a file element.
