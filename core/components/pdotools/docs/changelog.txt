@@ -68,6 +68,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#65] [pdoUsers] `&toPlaceholder` (and `&toSeparatePlaceholders`) are now honored in `&return=data` mode: the placeholders are set before the array is returned, instead of the data branch returning early and silently skipping them. Programmatic callers still receive the array directly.
 
+- [#67] [pdoNeighbors] `&limit=0` now means unlimited neighbors on both sides (as `&limit=0` elsewhere in pdoTools) instead of silently collapsing to the default 1 via the `empty()` normalization; empty/unset still defaults to 1 and negatives clamp to 1. With `&loop=1` at an edge resource the wrap-around neighbor is rendered once, in the prev bucket (bucket priority unchanged; at the last resource it adds nothing, the first neighbor already being in the unlimited prev list). Non-numeric limit values fall back to 1 as well.
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.
