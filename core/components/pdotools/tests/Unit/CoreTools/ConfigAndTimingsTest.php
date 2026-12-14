@@ -102,6 +102,30 @@ class ConfigAndTimingsTest extends TestCase
         )));
     }
 
+    public function testAddTimePreservesExplicitZeroDelta(): void
+    {
+        // #84: an explicit zero delta is recorded as zero; only the
+        // omitted (null) delta is computed from the previous entry.
+        // '' casts to 0 instead of fataling in round().
+        $this->pdoTools->addTime('zero84-int', 0);
+        $this->pdoTools->addTime('zero84-float', 0.0);
+        $this->pdoTools->addTime('zero84-string', '0');
+        $this->pdoTools->addTime('zero84-empty', '');
+        $this->pdoTools->addTime('zero84-false', false);
+        $this->pdoTools->addTime('explicit84', 1.5);
+        $this->pdoTools->addTime('computed84');
+
+        $byMessage = array_column($this->pdoTools->getTime(false), 'time', 'message');
+
+        $this->assertSame('0.0000000', $byMessage['zero84-int']);
+        $this->assertSame('0.0000000', $byMessage['zero84-float']);
+        $this->assertSame('0.0000000', $byMessage['zero84-string']);
+        $this->assertSame('0.0000000', $byMessage['zero84-empty']);
+        $this->assertSame('0.0000000', $byMessage['zero84-false']);
+        $this->assertSame('1.5000000', $byMessage['explicit84']);
+        $this->assertGreaterThanOrEqual(0.0, (float)$byMessage['computed84']);
+    }
+
     public function testDeprecatedAliasWarnsOncePerAlias(): void
     {
         // #49: warnDeprecatedAlias logs a WARN once per alias per

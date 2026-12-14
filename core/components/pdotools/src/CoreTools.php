@@ -543,12 +543,15 @@ class CoreTools
     public function addTime($message, $delta = null)
     {
         $time = microtime(true);
-        if (!$delta) {
+        // #84: an explicit zero delta is a real value, not "unset":
+        // only null means "compute from the previous entry". The
+        // float cast keeps '' at 0 instead of a TypeError in round().
+        if ($delta === null) {
             $delta = $time - $this->time;
         }
 
         $this->timings[] = [
-            'time' => number_format(round(($delta), 7), 7),
+            'time' => number_format(round((float)$delta, 7), 7),
             'message' => $message,
         ];
         $this->time = $time;
