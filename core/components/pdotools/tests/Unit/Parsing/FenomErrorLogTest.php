@@ -26,14 +26,16 @@ class FenomErrorLogTest extends TestCase
         $this->assertSame('{var $limit = [[+limit]]}', $out);
         $errorLogs = array_values(array_filter(
             $this->modx->logs,
-            static fn(array $l): bool => str_contains((string)($l['message'] ?? ''), 'compile error')
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_ERROR
+                && str_contains((string)($l['message'] ?? ''), 'compile error')
         ));
         $this->assertNotEmpty($errorLogs);
         $logged = (string)$errorLogs[0]['message'];
         $this->assertStringContainsString('chunk:tpl.product.row (#12)', $logged);
         $this->assertStringContainsString('cache name: modchunk/12', $logged);
         $this->assertStringContainsString('{$limit}', $logged);
-        $this->assertStringContainsString('{ignore}', $logged);
+        // Not script-looking content: no {ignore} hint (#196 gate).
+        $this->assertStringNotContainsString('{ignore}', $logged);
         $this->assertNull($this->pdoTools->getStore('modchunk/12', 'fenom'));
     }
 
@@ -53,7 +55,8 @@ class FenomErrorLogTest extends TestCase
             'elementName' => 'tpl.metrika.196',
         ];
 
-        $out = $this->fenom()->process($chunk);
+        $fenom = $this->fenom();
+        $out = $fenom->process($chunk);
 
         $this->assertSame($script, $out);
         $this->assertNull($this->pdoTools->getStore('modchunk/196', 'fenom'));
@@ -64,6 +67,15 @@ class FenomErrorLogTest extends TestCase
         ));
         $this->assertCount(1, $errors);
         $this->assertStringContainsString('{ignore}', (string)$errors[0]['message']);
+
+        // #196: the failure is logged once per chunk per process.
+        $this->assertSame($script, $fenom->process($chunk));
+        $errors = array_values(array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_ERROR
+                && str_contains((string)($l['message'] ?? ''), 'compile error')
+        ));
+        $this->assertCount(1, $errors);
     }
 
     public function testBangPrefixedModifierNamesWarnOncePerName(): void

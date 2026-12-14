@@ -137,6 +137,55 @@ class FenomCacheTest extends TestCase
         }
     }
 
+    public function testFileOriginBrokenContentFallsBackToRawWithCacheOn(): void
+    {
+        // #196: with useFenomCache on, a previously valid @FILE
+        // chunk whose new content no longer compiles must degrade
+        // to the raw content — never the stale compiled template,
+        // never an empty page — and the stale compile file is
+        // dropped so it cannot resurrect on later requests.
+        $base = sys_get_temp_dir() . '/pdotools196-' . uniqid('', true);
+        $this->ensureCompileDir($base);
+        $sourceFile = $base . '/item196.tpl';
+        $broken = "(function(m,e,t,r,i){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};})(window,document,'script','x'); ym(87654321, 'init', {clickmap:true});";
+        file_put_contents($sourceFile, 'V1-{$x}');
+        $cachePath = $base . '/cache';
+
+        try {
+            $chunk = [
+                'content' => 'V1-{$x}',
+                'binding' => 'modchunk',
+                'origin' => 'FILE',
+                'sourceFile' => $sourceFile,
+                'name' => 'file196name',
+            ];
+
+            $tools = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools->config(['useFenomCache' => true, 'cachePath' => $cachePath]);
+            $fenom = new Fenom($this->modx, $tools);
+            $this->assertSame('V1-A', $fenom->process($chunk, ['x' => 'A']));
+            $this->assertNotSame([], glob($cachePath . '/file/*') ?: []);
+
+            $tools2 = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools2->config(['useFenomCache' => true, 'cachePath' => $cachePath]);
+            $fenom2 = new Fenom($this->modx, $tools2);
+            $chunk['content'] = $broken;
+            file_put_contents($sourceFile, $broken);
+            touch($sourceFile, time() + 2);
+
+            $this->assertSame($broken, $fenom2->process($chunk, ['x' => 'A']));
+            $this->assertSame([], glob($cachePath . '/file/*') ?: []);
+        } finally {
+            foreach (glob($cachePath . '/file/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($cachePath . '/file');
+            @rmdir($cachePath);
+            @unlink($sourceFile);
+            @rmdir($base);
+        }
+    }
+
     public function testUseFenomCacheOffWritesNoCompileFile(): void
     {
         $cachePath = rtrim(MODX_CORE_PATH, '/') . '/cache/pdotools-filecache';

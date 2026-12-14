@@ -2,7 +2,6 @@
 
 namespace ModxPro\PdoTools\Parsing\Fenom;
 
-use Exception;
 use Fenom\Render;
 use LogicException;
 use ModxPro\PdoTools\CoreTools;
@@ -26,6 +25,8 @@ class Fenom extends \Fenom
     private $compileDir = null;
     /** @var bool Compile dir changed by a pdoToolsOnFenomInit handler (#44) */
     private $compileDirCustomized = false;
+    /** @var array<string, bool> Chunk names whose compile error was already logged (#196) */
+    private $compileErrorNotified = [];
 
     /**
      * Fenom constructor.
@@ -170,6 +171,15 @@ class Fenom extends \Fenom
             }
             if (!$tpl) {
                 $tpl = $this->_compileChunk($content, $name, $source);
+                if ($tpl === null) {
+                    // #196: raw content (uniformly with the runtime
+                    // phase); drop any stale compile file so an
+                    // outdated template cannot resurrect on later
+                    // requests (e.g. with AUTO_RELOAD off).
+                    @unlink($file);
+
+                    return $content;
+                }
                 if ($tpl && $useCache) {
                     // Atomic publish: concurrent first hits must never
                     // include a partially written compile file.
@@ -196,9 +206,17 @@ class Fenom extends \Fenom
                 // templates use {$pdoTools} as pdoTools, as in 2.x (#90).
                 $properties['pdoTools'] = $this->pdoTools;
             }
+            $obLevel = ob_get_level();
             try {
                 $content = $tpl->fetch($properties);
             } catch (\Throwable $e) {
+                // #196: Fenom cleans its output buffer only on
+                // \Exception; an eval ParseError would leave the
+                // buffer unbalanced and swallow the rest of the
+                // page. Restore the level before degrading to raw.
+                while (ob_get_level() > $obLevel) {
+                    ob_end_clean();
+                }
                 $this->logFenomError($e, $name, $content, $source, 'runtime');
             }
         }
@@ -291,17 +309,23 @@ class Fenom extends \Fenom
             $tpl->compile();
             $this->pdoTools->addTime('Compiled Fenom chunk with name "' . $name . '"');
         } catch (\Throwable $e) {
-            if ($this->modx->getOption('pdotools_fenom_save_on_errors')) {
-                // #92: section/key mirrored by the sourceDump path in logFenomError().
-                $this->pdoTools->setExactCache('error/' . $name, $content);
+            // #196: log once per chunk per process (a broken chunk
+            // rendered in a loop must not flood error.log).
+            if (!isset($this->compileErrorNotified[$name])) {
+                $this->compileErrorNotified[$name] = true;
+                if ($this->modx->getOption('pdotools_fenom_save_on_errors')) {
+                    // #92: section/key mirrored by the sourceDump path in logFenomError().
+                    $this->pdoTools->setExactCache('error/' . $name, $content);
+                }
+                $this->logFenomError($e, $name, $content, $source, 'compile');
             }
-            $this->logFenomError($e, $name, $content, $source, 'compile');
             // #196: no empty-template fallback (it turned a compile
             // error into a white page / empty chunk). Returning null
             // makes process() yield the raw content, like the
             // runtime phase; the failure is deliberately not cached
-            // (neither store nor compile file), so the next request
-            // recompiles and logs again instead of hiding the error.
+            // (neither store nor compile file — process() also drops
+            // a stale compile file), so the next request recompiles
+            // instead of hiding the error behind a cached empty page.
             return null;
         }
 
@@ -331,7 +355,7 @@ class Fenom extends \Fenom
     }
 
     /**
-     * @param Exception $e
+     * @param \Throwable $e
      * @param string $name
      * @param string $content
      * @param array $source

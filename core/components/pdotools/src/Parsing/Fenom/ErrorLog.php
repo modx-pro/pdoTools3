@@ -109,10 +109,14 @@ class ErrorLog
         if ($hint !== '') {
             $lines[] = $hint;
         }
-        if ($phase === 'compile') {
+        if ($phase === 'compile' && is_string($content)
+            && (stripos($content, '<script') !== false || preg_match('/\bfunction\s*\(/', $content))
+        ) {
             // #196: plain JS/CSS is the usual compile-error source
             // (the fenomSyntax gate matches across the whole script,
             // the tokenizer then dies on the first non-Fenom brace).
+            // Gated to script-looking content so genuine Fenom
+            // syntax errors do not get this advice.
             $lines[] = 'Wrap plain JavaScript/CSS in {ignore}...{/ignore} (Fenom has no {literal} tag).';
         }
         if (!empty($extra['compiled'])) {

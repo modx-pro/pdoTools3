@@ -122,7 +122,7 @@ class FenomCacheBlockTest extends ModxTestCase
         $this->assertSame($levelBefore, ob_get_level());
     }
 
-    public function testInvalidCacheNameFailsCompilation(): void
+    public function testInvalidCacheNameDegradesToRawContent(): void
     {
         // Only plain string-literal names are accepted. The invalid
         // name is a compile error, and #196 makes compile errors
