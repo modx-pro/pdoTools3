@@ -52,6 +52,15 @@ if (!isset($context)) {
 // handling in pdoSitemap) (#72 re-review).
 $ultimate = !empty($ultimate) && !(is_string($ultimate) && strtolower($ultimate) === 'false');
 
+// #73: topId is the dedicated ancestor-id parameter for ultimate
+// mode (returns that ancestor itself); top keeps its climb-count
+// meaning elsewhere and is a deprecated alias of topId inside
+// ultimate mode (warned about below, once the fetch service exists).
+$topId = isset($topId) ? (int)$topId : 0;
+$targetId = $topId > 0 ? $topId : ($ultimate ? $top : 0);
+$targetFromTopId = $topId > 0;
+$targetNotReached = false;
+
 // Gets the parent from root of context, if specified
 // #72: &ultimate alone (without &top/&topLevel) must also enter this
 // block — the ultimate branch below climbs to the topmost ancestor
@@ -95,28 +104,61 @@ if ($isResource && $id && ($top || $topLevel || $ultimate)) {
     }
     // UltimateParent logic
     // https://github.com/splittingred/UltimateParent/blob/develop/core/components/ultimateparent/snippet.ultimateparent.php
-    elseif ($id != $top) {
+    elseif ($id != $targetId) {
+        // getParentIds() appends a 0 sentinel at the root; it must
+        // not count as an ancestor (#73).
+        $countAncestors = static function ($parentIds): int {
+            return count(array_filter($parentIds, static function ($p) {
+                return (int)$p > 0;
+            }));
+        };
+        $foundTarget = false;
         $pid = $id;
         $pids = $modx->getParentIds($id, 10, ['context' => $context]);
-        if (!$topLevel || count($pids) >= $topLevel) {
+        if (!$topLevel || $countAncestors($pids) >= $topLevel) {
             while ($parentIds = $modx->getParentIds($id, 1, ['context' => $context])) {
                 $pid = array_pop($parentIds);
-                if ($pid == $top) {
+                if ((int)$pid <= 0) {
+                    break;
+                }
+                if ($targetId > 0 && (int)$pid === (int)$targetId) {
+                    // topId returns the ancestor itself; the deprecated
+                    // top alias keeps its previous result (its child).
+                    if ($targetFromTopId) {
+                        $id = $pid;
+                    }
+                    $foundTarget = true;
                     break;
                 }
                 $id = $pid;
                 $parentIds = $modx->getParentIds($id, 10, ['context' => $context]);
-                if ($topLevel && count($parentIds) < $topLevel) {
+                if ($topLevel && $countAncestors($parentIds) < $topLevel) {
                     break;
                 }
             }
         }
+        $targetNotReached = $targetId > 0 && !$foundTarget;
     }
 }
 
 $modx->services['pdotools_config'] = $scriptProperties;
 $pdoFetch = $modx->services->get(Fetch::class);
 $pdoFetch->addTime('pdoTools loaded');
+// #73: warn once about the deprecated top-as-id alias in ultimate
+// mode, and about a topId that has no effect without it.
+if ($ultimate && $top > 0) {
+    $pdoFetch->warnDeprecatedAlias('top', 'topId', 'pdoField');
+}
+if (!$ultimate && $topId > 0) {
+    $pdoFetch->warnIgnoredParameter('topId', 'pdoField', 'has no effect without &ultimate; ignored');
+}
+if ($targetNotReached) {
+    $pdoFetch->warnIgnoredParameter(
+        $targetFromTopId ? 'topId' : 'top',
+        'pdoField',
+        'ancestor id ' . $targetId . ' not reached; closest available ancestor (or the resource itself) is used'
+    );
+}
 
 $where = [$alias . '.id' => $id];
 // Add custom parameters

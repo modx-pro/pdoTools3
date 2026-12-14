@@ -84,8 +84,9 @@ $_lang['pdotools_prop_loadModels'] = 'Comma-separated list of 3rd party componen
 $_lang['pdotools_prop_direction'] = 'Direction or breadcrumb: Left To Right (ltr) or Right To Left (rtl) for Arabic language for example.';
 $_lang['pdotools_prop_id'] = 'Id of the resource. Empty or 0 means the current resource.';
 $_lang['pdotools_prop_field'] = 'Field of the resource.';
-$_lang['pdotools_prop_top'] = 'Selects parent of specified "&id" on level "&top".';
-$_lang['pdotools_prop_topLevel'] = 'Selects parent of specified "&id" on level "&topLevel" from root of context.';
+$_lang['pdotools_prop_top'] = 'Selects parent of specified "&id" on level "&top". In "&ultimate" mode "&top" is a deprecated alias of "&topId" and keeps returning the child of the named ancestor.';
+$_lang['pdotools_prop_topId'] = 'ID of the ancestor to climb to in "&ultimate" mode (returns that ancestor itself). Without "&ultimate" it has no effect. "&top" is its deprecated alias in ultimate mode (kept for compatibility: it returns the child of the named ancestor, unlike topId). When both are given, topId wins.';
+$_lang['pdotools_prop_topLevel'] = 'Selects parent of specified "&id" on level "&topLevel" from root of context. Without "&ultimate" it is the depth level from the root; with "&ultimate" it is the minimum number of ancestors that must remain (root counts as 1).';
 
 $_lang['pdotools_prop_forceXML'] = 'Force the output page as xml.';
 $_lang['pdotools_prop_sitemapSchema'] = 'Schema of sitemap.';
@@ -159,7 +160,7 @@ $_lang['pdotools_prop_tplParentRowActive'] = 'Name of the chunk containing the t
 $_lang['pdotools_prop_tplParentRowHere'] = 'Name of the chunk containing the template for the current Resource if it is a container and has children. Remember the [[+wf.wrapper]] placeholder to output the children documents.';
 $_lang['pdotools_prop_tplStart'] = 'Name of the chunk containing the template for the start item, if enabled via the &displayStart parameter. Note: the default template shows the start item but does not link it. If you do not need a link, a class can be applied to the default template using the parameter &firstClass=`className`.';
 
-$_lang['pdotools_prop_ultimate'] = 'Parameters &top and &topLevel works as in snippet UltimateParent. Without &top/&topLevel, selects the topmost ancestor.';
+$_lang['pdotools_prop_ultimate'] = 'Parameters &top and &topLevel works as in snippet UltimateParent. Without &top, &topLevel and &topId, selects the topmost ancestor. "&topId" selects the ancestor by ID.';
 $_lang['pdotools_prop_loop'] = 'Loop the links. If there no link to the next page, make the link to the first page and vice versa. Fills the empty side with up to &limit neighbors from the opposite end; with &limit=0 a single wrap-around neighbor is used.';
 
 $_lang['pdotools_prop_countChildren'] = 'Display the exact number of active descendants of the document at any nesting depth in placeholder [[+children]].';

@@ -56,6 +56,82 @@ class SnippetPdoFieldTest extends ModxTestCase
         }
     }
 
+    public function testUltimateTopIdSelectsAncestorItself(): void
+    {
+        // #73: &topId is the dedicated ancestor-id parameter for
+        // ultimate mode and returns that ancestor itself; &top is a
+        // deprecated alias there keeping its previous result (the
+        // child of the named ancestor), and topLevel counting no
+        // longer includes the getParentIds() 0 sentinel.
+        $template = (int)self::$modx->resource->get('template');
+        $created = [];
+
+        try {
+            $root = $this->createResource('__test_pfield73_root', 0, $template);
+            $created[] = $root;
+            $a = $this->createResource('__test_pfield73_a', (int)$root->get('id'), $template);
+            $created[] = $a;
+            $b = $this->createResource('__test_pfield73_b', (int)$a->get('id'), $template);
+            $created[] = $b;
+            $leaf = $this->createResource('__test_pfield73_leaf', (int)$b->get('id'), $template);
+            $created[] = $leaf;
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $leaf->get('id'),
+                'field' => 'pagetitle',
+                'ultimate' => 1,
+                'topId' => (int)$a->get('id'),
+            ]);
+            $this->assertSame('__test_pfield73_a', $out);
+
+            // Deprecated alias: previous result preserved (the child
+            // of the named ancestor), unlike topId above.
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $leaf->get('id'),
+                'field' => 'pagetitle',
+                'ultimate' => 1,
+                'top' => (int)$a->get('id'),
+            ]);
+            $this->assertSame('__test_pfield73_b', $out);
+
+            // A null topId behaves like an unset one (alias path).
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $leaf->get('id'),
+                'field' => 'pagetitle',
+                'ultimate' => 1,
+                'topId' => null,
+                'top' => (int)$a->get('id'),
+            ]);
+            $this->assertSame('__test_pfield73_b', $out);
+
+            // topLevel=2: stop when fewer than 2 ancestors remain
+            // (the 0 sentinel no longer inflates the count).
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $leaf->get('id'),
+                'field' => 'pagetitle',
+                'ultimate' => 1,
+                'topLevel' => 2,
+            ]);
+            $this->assertSame('__test_pfield73_a', $out);
+
+            // topId without ultimate is ignored.
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $leaf->get('id'),
+                'field' => 'pagetitle',
+                'topId' => (int)$a->get('id'),
+            ]);
+            $this->assertSame('__test_pfield73_leaf', $out);
+        } finally {
+            foreach (array_reverse($created) as $resource) {
+                $resource->remove();
+            }
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+        }
+    }
+
     public function testMixedCaseTvNameResolvesByExactAndLowerCase(): void
     {
         // #74: the TV name must not be lowercased before includeTVs —

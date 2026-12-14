@@ -36,6 +36,10 @@ $tmp = [
         'type' => 'numberfield',
         'value' => '',
     ],
+    'topId' => [
+        'type' => 'numberfield',
+        'value' => 0,
+    ],
     'default' => [
         'type' => 'textfield',
         'desc' => 'pdotools_prop_field_default',
