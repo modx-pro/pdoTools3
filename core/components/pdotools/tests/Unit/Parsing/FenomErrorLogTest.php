@@ -130,6 +130,9 @@ class FenomErrorLogTest extends TestCase
     {
         $this->modx->config['pdotools_fenom_save_on_errors'] = true;
         $this->modx->cacheManager = $this->modx->getCacheManager();
+        // #92: a custom cachePath must not leak into the reported dump
+        // location: the dump lives in the fixed MODX cache section.
+        $this->pdoTools->config(['cachePath' => '/custom/path92']);
         $this->fenom()->process([
             'content' => '{var $limit = [[+limit]]}',
             'binding' => 'modchunk',
@@ -140,6 +143,7 @@ class FenomErrorLogTest extends TestCase
         $logged = (string)$this->modx->logs[0]['message'];
         $this->assertStringContainsString('compile error in inline', $logged);
         $this->assertStringContainsString('source dump:', $logged);
-        $this->assertStringContainsString('error/', $logged);
+        $this->assertStringContainsString('core/cache/pdotools/error/modchunk/inline-broken', $logged);
+        $this->assertStringNotContainsString('/custom/path92/error/', $logged);
     }
 }

@@ -333,7 +333,10 @@ class Fenom extends \Fenom
             $extra['compiled'] = $compiled;
         }
         if ($phase === 'compile' && $this->modx->getOption('pdotools_fenom_save_on_errors')) {
-            $extra['sourceDump'] = rtrim((string)$this->pdoTools->config('cachePath'), '/') . '/error/' . $name;
+            // #92: the dump is written via setExactCache() into the fixed
+            // MODX cache section 'pdotools', NOT under the configurable
+            // cachePath: report the actual location.
+            $extra['sourceDump'] = MODX_CORE_PATH . 'cache/pdotools/error/' . $name;
         }
         $message = ErrorLog::format($e, $name, $content, $label, $phase, $extra);
         $this->modx->log(modX::LOG_LEVEL_ERROR, $message);
