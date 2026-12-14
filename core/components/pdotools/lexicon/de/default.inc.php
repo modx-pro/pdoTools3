@@ -36,3 +36,14 @@ $_lang['setting_pdotools_fenom_cache'] = 'Caching verarbeiteter Chunks';
 $_lang['setting_pdotools_fenom_cache_desc'] = 'Wenn Sie große und komplexe Fenom-Chunks verwenden, können Sie das Caching der verarbeiteten Versionen aktivieren. Diese werden nur aktualisiert, wenn Sie den System-Cache leeren. Nicht empfohlen während der Entwicklung der Website.';
 $_lang['setting_pdotools_fenom_save_on_errors'] = 'Fehlermeldungen speichern';
 $_lang['setting_pdotools_fenom_save_on_errors_desc'] = 'Aktivieren Sie diese Einstellung, um die Fenom-Compiler-Fehlermeldungen im Verzeichnis "core/cache/default/pdotools/error" zum späteren Debuggen zu speichern.';
+// #82: service class overrides read by bootstrap.php.
+$_lang['setting_pdotools_pdotools_class'] = 'Klasse des CoreTools-Dienstes';
+$_lang['setting_pdotools_pdotools_class_desc'] = 'Klassenname (oder Unterklasse) für den CoreTools-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';
+$_lang['setting_pdotools_fetch_class'] = 'Klasse des Fetch-Dienstes (pdoFetch)';
+$_lang['setting_pdotools_fetch_class_desc'] = 'Klassenname (oder Unterklasse) für den Fetch-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';
+$_lang['setting_pdotools_paginator_class'] = 'Klasse des Paginator-Dienstes';
+$_lang['setting_pdotools_paginator_class_desc'] = 'Klassenname (oder Unterklasse) für den Paginator-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';
+$_lang['setting_pdotools_menubuilder_class'] = 'Klasse des MenuBuilder-Dienstes';
+$_lang['setting_pdotools_menubuilder_class_desc'] = 'Klassenname (oder Unterklasse) für den MenuBuilder-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';
+$_lang['setting_pdotools_fenom_class'] = 'Klasse des Fenom-Dienstes';
+$_lang['setting_pdotools_fenom_class_desc'] = 'Klassenname (oder Unterklasse) für den Fenom-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';

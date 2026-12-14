@@ -38,3 +38,14 @@ $_lang['setting_pdotools_fenom_save_on_errors'] = 'Сохранять ошибк
 $_lang['setting_pdotools_fenom_save_on_errors_desc'] = 'Включите эту опцию, чтобы сохранять ошибки компиляции Fenom в директорию "core/cache/default/pdotools/error" для последующей отладки.';
 $_lang['setting_pdotools_filter_path'] = 'Фильтровать путь к файлу';
 $_lang['setting_pdotools_filter_path_desc'] = 'Удаляет из пути к файловому элементу конструкцию "../".';
+// #82: service class overrides read by bootstrap.php.
+$_lang['setting_pdotools_pdotools_class'] = 'Класс сервиса CoreTools';
+$_lang['setting_pdotools_pdotools_class_desc'] = 'Имя класса (или подкласса) сервиса CoreTools. Несуществующий или посторонний класс: используется класс по умолчанию.';
+$_lang['setting_pdotools_fetch_class'] = 'Класс сервиса Fetch (pdoFetch)';
+$_lang['setting_pdotools_fetch_class_desc'] = 'Имя класса (или подкласса) сервиса Fetch. Несуществующий или посторонний класс: используется класс по умолчанию.';
+$_lang['setting_pdotools_paginator_class'] = 'Класс сервиса Paginator';
+$_lang['setting_pdotools_paginator_class_desc'] = 'Имя класса (или подкласса) сервиса Paginator. Несуществующий или посторонний класс: используется класс по умолчанию.';
+$_lang['setting_pdotools_menubuilder_class'] = 'Класс сервиса MenuBuilder';
+$_lang['setting_pdotools_menubuilder_class_desc'] = 'Имя класса (или подкласса) сервиса MenuBuilder. Несуществующий или посторонний класс: используется класс по умолчанию.';
+$_lang['setting_pdotools_fenom_class'] = 'Класс сервиса Fenom';
+$_lang['setting_pdotools_fenom_class_desc'] = 'Имя класса (или подкласса) сервиса Fenom. Несуществующий или посторонний класс: используется класс по умолчанию.';

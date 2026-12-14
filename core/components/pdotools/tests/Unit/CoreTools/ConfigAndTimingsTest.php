@@ -16,6 +16,24 @@ class NoFileProviderFenomStub44 extends \ModxPro\PdoTools\Parsing\Fenom\Fenom
     }
 }
 
+abstract class ServiceClass82Abstract extends \ModxPro\PdoTools\Fetch
+{
+}
+
+class ServiceClass82PrivateCtor extends \ModxPro\PdoTools\Fetch
+{
+    private function __construct()
+    {
+    }
+}
+
+class ServiceClass82ManyArgs extends \ModxPro\PdoTools\Fetch
+{
+    public function __construct($modx, $config, $extra)
+    {
+    }
+}
+
 class ConfigAndTimingsTest extends TestCase
 {
     public function testConfigGetSetAndRead(): void
@@ -84,6 +102,45 @@ class ConfigAndTimingsTest extends TestCase
         $this->assertCount(2, $warnings);
         $this->assertStringContainsString('"topIdUnit73" has no effect here; ignored', $warnings[0]['message']);
         $this->assertStringContainsString('ancestor id 1 not found', $warnings[1]['message']);
+    }
+
+    public function testResolveServiceClassFallsBackOnInvalidOverrides(): void
+    {
+        // #82: a service class override must name the default class or
+        // an instantiable subclass constructible with ($modx, $config);
+        // anything else resolves to the default instead of fataling.
+        $default = \ModxPro\PdoTools\Fetch::class;
+
+        $this->assertSame($default, \ModxPro\PdoTools\CoreTools::resolveServiceClass(null, $default));
+        $this->assertSame($default, \ModxPro\PdoTools\CoreTools::resolveServiceClass('', $default));
+        $this->assertSame($default, \ModxPro\PdoTools\CoreTools::resolveServiceClass($default, $default));
+        $this->assertSame($default, \ModxPro\PdoTools\CoreTools::resolveServiceClass('modxpro\\pdotools\\fetch', $default));
+        $this->assertSame($default, \ModxPro\PdoTools\CoreTools::resolveServiceClass('\\' . $default, $default));
+        $this->assertSame($default, \ModxPro\PdoTools\CoreTools::resolveServiceClass('NoSuchClass82', $default));
+        $this->assertSame($default, \ModxPro\PdoTools\CoreTools::resolveServiceClass(\stdClass::class, $default));
+
+        $subclass = new class extends \ModxPro\PdoTools\Fetch {
+            public function __construct()
+            {
+            }
+        };
+        $this->assertSame(
+            $subclass::class,
+            \ModxPro\PdoTools\CoreTools::resolveServiceClass('  ' . $subclass::class . '  ', $default)
+        );
+
+        $this->assertSame(
+            $default,
+            \ModxPro\PdoTools\CoreTools::resolveServiceClass(ServiceClass82Abstract::class, $default)
+        );
+        $this->assertSame(
+            $default,
+            \ModxPro\PdoTools\CoreTools::resolveServiceClass(ServiceClass82PrivateCtor::class, $default)
+        );
+        $this->assertSame(
+            $default,
+            \ModxPro\PdoTools\CoreTools::resolveServiceClass(ServiceClass82ManyArgs::class, $default)
+        );
     }
 
     public function testPrepareRowsDecodesJson(): void

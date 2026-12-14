@@ -39,3 +39,14 @@ $_lang['setting_pdotools_fenom_save_on_errors_desc'] = 'Enable this option to sa
 
 $_lang['setting_pdotools_filter_path'] = 'Filter the file element\'s path.';
 $_lang['setting_pdotools_filter_path_desc'] = 'Removes the "../" construction from the path to the file element.';
+// #82: service class overrides read by bootstrap.php.
+$_lang['setting_pdotools_pdotools_class'] = 'CoreTools service class';
+$_lang['setting_pdotools_pdotools_class_desc'] = 'Class name (or subclass) used for the CoreTools service. An unknown or unrelated class falls back to the default.';
+$_lang['setting_pdotools_fetch_class'] = 'Fetch (pdoFetch) service class';
+$_lang['setting_pdotools_fetch_class_desc'] = 'Class name (or subclass) used for the Fetch service. An unknown or unrelated class falls back to the default.';
+$_lang['setting_pdotools_paginator_class'] = 'Paginator service class';
+$_lang['setting_pdotools_paginator_class_desc'] = 'Class name (or subclass) used for the Paginator service. An unknown or unrelated class falls back to the default.';
+$_lang['setting_pdotools_menubuilder_class'] = 'MenuBuilder service class';
+$_lang['setting_pdotools_menubuilder_class_desc'] = 'Class name (or subclass) used for the MenuBuilder service. An unknown or unrelated class falls back to the default.';
+$_lang['setting_pdotools_fenom_class'] = 'Fenom service class';
+$_lang['setting_pdotools_fenom_class_desc'] = 'Class name (or subclass) used for the Fenom service. An unknown or unrelated class falls back to the default.';
