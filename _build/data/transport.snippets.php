@@ -15,6 +15,7 @@ $tmp = [
     'pdoMenu' => 'pdomenu',
     'pdoTitle' => 'pdotitle',
     'pdoArchive' => 'pdoarchive',
+    'pdoSeo' => 'pdoseo',
 ];
 
 foreach ($tmp as $k => $v) {
