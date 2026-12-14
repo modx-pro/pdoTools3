@@ -1697,8 +1697,9 @@ class CoreTools
 
     /**
      * Log a warning once per registry key per process (per request
-     * under FPM). Shared by warnDeprecatedAlias() and one-off warnings
-     * that are not alias-shaped (e.g. unknown Fetch return modes).
+     * under FPM). Shared by warnDeprecatedAlias(), warnIgnoredParameter()
+     * and one-off warnings that are not alias-shaped (e.g. unknown
+     * Fetch return modes).
      *
      * @param string $key Deduplication key
      * @param string $message Full message to log
@@ -1711,6 +1712,24 @@ class CoreTools
         static::$warnOnceKeys[$key] = true;
         $this->modx->log(modX::LOG_LEVEL_WARN, $message);
         $this->addTime($message);
+    }
+
+
+    /**
+     * Warn once per (context, name, detail) combination per process
+     * (per request under FPM), for parameters that are silently
+     * ignored in the current mode (#73). Different details (e.g.
+     * different unreachable ancestor ids) warn separately. Message
+     * lands in the timings log as well.
+     *
+     * @param string $name Parameter name as given by the caller
+     * @param string $context Place label for the message
+     * @param string $detail Why it is ignored / what happens instead
+     */
+    public function warnIgnoredParameter($name, $context, $detail = 'has no effect here; ignored')
+    {
+        $message = '[pdoTools] ' . $context . ': "' . $name . '" ' . $detail;
+        $this->warnOnce('ignored:' . $context . ':' . $name . ':' . $detail, $message);
     }
 
 

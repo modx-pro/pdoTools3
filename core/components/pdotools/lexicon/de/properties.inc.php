@@ -84,8 +84,9 @@ $_lang['pdotools_prop_loadModels'] = 'Kommaseparierte Liste von zusätzlichen Ko
 $_lang['pdotools_prop_direction'] = 'Textrichtung oder Breadcrumbs-Sortierung: von links nach rechts (ltr) oder von rechts nach links (rtl), z.B. für arabischen Text.';
 $_lang['pdotools_prop_id'] = 'ID der Ressource. Leer oder 0 bedeutet die aktuelle Ressource.';
 $_lang['pdotools_prop_field'] = 'Feld der Ressource.';
-$_lang['pdotools_prop_top'] = 'Wählt das Elternelement der angegebenen "&id" auf der Ebene "&top".';  // von der Ressource aus gesehen nach oben?
-$_lang['pdotools_prop_topLevel'] = 'Wählt das Elternelement der angegebenen "&id" auf der Ebene "&topLevel" vom Ursprung des Kontexts aus gesehen (im Ressourcen-Baum).';
+$_lang['pdotools_prop_top'] = 'Wählt das Elternelement der angegebenen "&id" auf der Ebene "&top". Im "&ultimate"-Modus ist "&top" ein veralteter Alias von "&topId" und gibt weiterhin das Kind des genannten Vorfahren zurück.';  // von der Ressource aus gesehen nach oben?
+$_lang['pdotools_prop_topId'] = 'ID des Vorfahren, zu dem im "&ultimate"-Modus aufgestiegen wird (der Vorfahre selbst wird zurückgegeben). Ohne "&ultimate" wirkungslos. "&top" ist sein veralteter Alias im Ultimate-Modus (aus Kompatibilität beibehalten: es gibt das Kind des genannten Vorfahren zurück, anders als topId; bei beiden gewinnt topId).';
+$_lang['pdotools_prop_topLevel'] = 'Wählt das Elternelement der angegebenen "&id" auf der Ebene "&topLevel" vom Ursprung des Kontexts aus gesehen (im Ressourcen-Baum). Ohne "&ultimate" ist es die Tiefenebene ab der Wurzel; mit "&ultimate" ist es die Mindestanzahl verbleibender Vorfahren (die Wurzel zählt als 1).';
 
 $_lang['pdotools_prop_forceXML'] = 'Erzwingt die Ausgabe der Seite im XML-Format.';
 $_lang['pdotools_prop_sitemapSchema'] = 'Schema der Sitemap.';
@@ -159,7 +160,7 @@ $_lang['pdotools_prop_tplParentRowActive'] = 'Name des Chunks, der das Template 
 $_lang['pdotools_prop_tplParentRowHere'] = 'Name des Chunks, der das Template für die aktuelle Ressource enthält, wenn diese ein Container ist und Kindelemente besitzt. Denken Sie an den Platzhalter [[+wf.wrapper]], um die untergeordneten Dokumente (Kindelemente) auszugeben.';
 $_lang['pdotools_prop_tplStart'] = 'Name des Chunks, der das Template für das Startelement enthält, falls dies mittels des &displayStart-Parameters aktiviert wurde. Hinweis: Das Standard-Template zeigt das Startelement an, verlinkt es aber nicht. Wenn Sie keinen Link benötigen, kann dem Standard-Template eine Klasse zugeordnet werden, indem man den Parameter &firstClass=`className` verwendet.';
 
-$_lang['pdotools_prop_ultimate'] = 'Die Parameter &top und &topLevel funktionieren wie im Snippet UltimateParent. Ohne &top/&topLevel wird der oberste Vorfahre gewählt.';
+$_lang['pdotools_prop_ultimate'] = 'Die Parameter &top und &topLevel funktionieren wie im Snippet UltimateParent. Ohne &top, &topLevel und &topId wird der oberste Vorfahre gewählt. "&topId" wählt den Vorfahren per ID.';
 $_lang['pdotools_prop_loop'] = 'Links als Schleife: Wenn es keinen Link zur nächsten Seite gibt, den Link zur ersten Seite anzeigen und umgekehrt. Die leere Seite wird mit bis zu &limit Nachbarn vom gegenüberliegenden Ende aufgefüllt; bei &limit=0 wird ein einzelner Schleifen-Nachbar verwendet.';
 
 $_lang['pdotools_prop_countChildren'] = 'Die genaue Anzahl der aktiven Nachkommen des Dokumentes in beliebiger Verschachtelungstiefe im Platzhalter [[+children]] zur Verfügung stellen.';

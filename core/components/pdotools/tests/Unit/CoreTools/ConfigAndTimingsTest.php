@@ -66,6 +66,26 @@ class ConfigAndTimingsTest extends TestCase
         $this->assertCount(2, $filterWarnings($this->modx->logs));
     }
 
+    public function testWarnIgnoredParameterWarnsOncePerNameAndDetail(): void
+    {
+        // #73: warnIgnoredParameter dedups per (context, name, detail):
+        // repeating the same ignored-parameter warning stays silent,
+        // a different detail (another reason/id) warns again.
+        $this->modx->logs = [];
+        $this->pdoTools->warnIgnoredParameter('topIdUnit73', 'Unit');
+        $this->pdoTools->warnIgnoredParameter('topIdUnit73', 'Unit');
+        $this->pdoTools->warnIgnoredParameter('topIdUnit73', 'Unit', 'ancestor id 1 not found; closest ancestor used');
+
+        $warnings = array_values(array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_WARN
+                && str_contains((string)($l['message'] ?? ''), 'topIdUnit73')
+        ));
+        $this->assertCount(2, $warnings);
+        $this->assertStringContainsString('"topIdUnit73" has no effect here; ignored', $warnings[0]['message']);
+        $this->assertStringContainsString('ancestor id 1 not found', $warnings[1]['message']);
+    }
+
     public function testPrepareRowsDecodesJson(): void
     {
         $this->pdoTools->config(['decodeJSON' => true, 'includeTVs' => '']);

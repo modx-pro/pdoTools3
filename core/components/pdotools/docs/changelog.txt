@@ -74,6 +74,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#71] [pdoNeighbors] In chunks mode `&toPlaceholder` is no longer silently lost when `&toSeparatePlaceholders` is also given: both placeholder mechanisms are now honored together (as in the data/json branches), with `toPlaceholder` receiving the same rendered output the single-parameter call produces.
 
+- [#73] [pdoField] `&top` keeps its climb-count meaning outside ultimate mode; new `&topId` parameter selects the ancestor by ID in `&ultimate` mode and returns that ancestor itself (previously `&top` was compared against ancestor IDs but returned the child below it); `&top` remains accepted there as a deprecated alias (with a one-time warning). A `&topId` without `&ultimate` is ignored with a warning, and the ultimate `&topLevel` minimum-ancestor counting no longer counts the `0` sentinel `getParentIds()` appends at the root. Non-ultimate `&top` (climb count) and `&topLevel` (level from root) semantics are unchanged. The deprecated `&top` alias in ultimate mode keeps its previous result (the child of the named ancestor); an ancestor id that is not in the chain now logs a one-time warning instead of silently climbing to the root. `CoreTools::warnIgnoredParameter()` was added for snippet warnings (`warnOnce()` itself stays internal).
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.
