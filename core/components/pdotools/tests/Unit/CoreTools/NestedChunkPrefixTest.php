@@ -202,6 +202,33 @@ class NestedChunkPrefixTest extends TestCase
         }
     }
 
+    public function testEmptyElementNameDoesNotWarn(): void
+    {
+        // #100: '@CHUNK' without a name recurses into _loadElement('')
+        // where $cache_name[0] used to raise "Uninitialized string
+        // offset 0" on PHP 8. Empty names load nothing (no warning).
+        $tools = $this->toolsForChunk('CHUNK100_MARKER');
+
+        $loadElement = new \ReflectionMethod(CoreTools::class, '_loadElement');
+        $this->assertFalse($loadElement->invoke($tools, '', 'modChunk', []));
+        $this->assertFalse($loadElement->invoke($tools, '!', 'modChunk', []));
+        $this->assertFalse($loadElement->invoke($tools, '@SNIPPET', 'modSnippet', []));
+
+        // '@TEMPLATE' without a name still takes the row template.
+        $templateData = $loadElement->invoke($tools, '@TEMPLATE', 'modTemplate', ['template' => 'testchunk45']);
+        $this->assertStringContainsString('CHUNK100_MARKER', (string)$templateData['content']);
+        $this->assertSame('', $tools->parseChunk('@CHUNK'));
+        $this->assertSame('', $tools->getChunk('@CHUNK'));
+        $this->assertStringContainsString(
+            '&#91;x&#93;',
+            $tools->parseChunk('@CHUNK', ['x' => 1])
+        );
+
+        // The '!' uncacheable prefix keeps working on real names.
+        $bangData = $loadElement->invoke($tools, '!testchunk45', 'modChunk', []);
+        $this->assertFalse($bangData['cacheable']);
+    }
+
     public function testMissingPropertyIsTreatedAsEmpty(): void
     {
         $tools = $this->toolsForChunk(
