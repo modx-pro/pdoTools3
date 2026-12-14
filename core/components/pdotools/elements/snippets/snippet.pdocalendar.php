@@ -99,8 +99,10 @@ $calYear = (int)date('Y');
 $calMonth = (int)date('n');
 
 if ($mode === 'month') {
-    $year = (isset($year) && is_numeric($year)) ? (int)$year : null;
-    $month = (isset($month) && is_numeric($month)) ? (int)$month : null;
+    // 0 means "not set" here (the DB property default), like an
+    // absent value: the URL period then applies.
+    $year = (isset($year) && is_numeric($year) && (int)$year !== 0) ? (int)$year : null;
+    $month = (isset($month) && is_numeric($month) && (int)$month !== 0) ? (int)$month : null;
     if ($year === null && isset($_GET[$yearKey]) && is_numeric($_GET[$yearKey])) {
         $year = (int)$_GET[$yearKey];
     }
@@ -300,12 +302,15 @@ if ($mode === 'month') {
     }
     $navParams = $_GET;
     unset($navParams[$yearKey], $navParams[$monthKey]);
+    // The routing vars are already part of the base URL.
+    unset($navParams[(string)$modx->getOption('request_param_id', null, 'id')]);
+    if ($modx->getOption('friendly_urls')) {
+        unset($navParams[(string)$modx->getOption('request_param_alias', null, 'q')]);
+    }
     $prevTs = strtotime('-1 month', $monthStartTs);
     $nextTs = strtotime('+1 month', $monthStartTs);
     $makeNavUrl = static function ($ts) use ($baseUrl, $navParams, $yearKey, $monthKey) {
-        $query = $navParams;
-        $query[$yearKey] = (int)date('Y', $ts);
-        $query[$monthKey] = (int)date('n', $ts);
+        $query = [$yearKey => (int)date('Y', $ts), $monthKey => (int)date('n', $ts)] + $navParams;
 
         return $baseUrl . (strpos($baseUrl, '?') === false ? '?' : '&') . http_build_query($query);
     };
@@ -385,7 +390,7 @@ if (!empty($toSeparatePlaceholders)) {
 }
 
 $rendered = '';
-if (!empty($days) || !empty($wrapIfEmpty) || !empty($tplOuter)) {
+if (!empty($days) || !empty($renderedDays) || !empty($wrapIfEmpty)) {
     if (!empty($tplOuter)) {
         $rendered = $pdoFetch->getChunk($tplOuter, array_merge($additionalPlaceholders, [
             'output' => $imploded,

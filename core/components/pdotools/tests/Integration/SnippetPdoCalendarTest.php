@@ -75,13 +75,21 @@ class SnippetPdoCalendarTest extends ModxTestCase
                 'return' => 'data',
             ]);
             $this->assertIsArray($data);
-            foreach (['2026-12-10', '2026-12-11', '2026-12-12'] as $day) {
-                $this->assertArrayHasKey($day, $data, 'multi-day event missing on ' . $day);
-                $titles = array_column($data[$day], 'pagetitle');
-                $this->assertContains('CalMulti147', $titles);
-                $this->assertSame('10:00', $data[$day][0]['eventTime']);
+            $multiRows = [];
+            foreach ($data as $dayRows) {
+                foreach ((array)$dayRows as $row) {
+                    if (($row['pagetitle'] ?? '') === 'CalMulti147') {
+                        $multiRows[] = $row;
+                    }
+                }
             }
-            $this->assertArrayNotHasKey('2026-12-13', $data);
+            $this->assertSame(
+                ['2026-12-10', '2026-12-11', '2026-12-12'],
+                array_column($multiRows, 'eventDate')
+            );
+            foreach ($multiRows as $multiRow) {
+                $this->assertSame('10:00', $multiRow['eventTime']);
+            }
         } finally {
             $this->removeTree($tree);
         }

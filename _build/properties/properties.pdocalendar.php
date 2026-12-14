@@ -26,11 +26,11 @@ $tmp = [
     ],
     'year' => [
         'type' => 'numberfield',
-        'value' => 0,
+        'value' => '',
     ],
     'month' => [
         'type' => 'numberfield',
-        'value' => 0,
+        'value' => '',
     ],
     'yearKey' => [
         'type' => 'textfield',
