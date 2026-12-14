@@ -61,6 +61,25 @@ $tmp = [
         'xtype' => 'combo-boolean',
         'value' => true,
     ],
+    // #95: settings read via getOption() with code defaults but never
+    // registered (same registration style as the #82 class overrides
+    // below). Values mirror the code defaults in CoreTools/Fetch exactly.
+    'cache_path' => [
+        'xtype' => 'textfield',
+        'value' => '{core_path}cache/pdotools',
+    ],
+    'fenom_syntax' => [
+        'xtype' => 'textfield',
+        'value' => '#\{(\$|\/|\w+(\s|\(|\|)|\(|\')#',
+    ],
+    'file_chunk_extensions' => [
+        'xtype' => 'textfield',
+        'value' => 'html,tpl',
+    ],
+    'remove_user_sensitive_data' => [
+        'xtype' => 'combo-boolean',
+        'value' => true,
+    ],
     // #82: class overrides read by bootstrap.php; registered here so
     // they are created (with descriptions) on install, like in 2.x.
     'pdotools_class' => [
