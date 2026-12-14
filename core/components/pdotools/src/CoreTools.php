@@ -1417,7 +1417,7 @@ class CoreTools
             $names = array_values(array_filter(array_map(
                 static fn($v): string => is_scalar($v) ? trim((string)$v) : '',
                 $value
-            ), static fn($n): bool => $n !== ''));
+            ), static fn($n): bool => $n !== '' && $n !== '0'));
 
             return $names === ['1'] ? '1' : implode(',', $names);
         };
@@ -1439,9 +1439,10 @@ class CoreTools
             $process = array_flip($process);
         } elseif (!empty($prepareRaw) || !empty($processRaw)) {
             // #89: preparation requested but nothing is included
-            // (the '=1' form without includeTVs): say so in the
-            // timings log instead of silently ignoring it. Visible
-            // only via showLog, so default calls stay quiet in logs.
+            // (the '=1' form without includeTVs, or explicit lists on
+            // the direct CoreTools path): say so in the timings log
+            // instead of silently ignoring it. Visible only via
+            // showLog, so default calls stay quiet in logs.
             $this->addTime('prepareTVs/processTVs ignored: includeTVs is empty');
         }
 

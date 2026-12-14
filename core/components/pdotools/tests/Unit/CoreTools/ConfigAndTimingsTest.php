@@ -139,6 +139,15 @@ class ConfigAndTimingsTest extends TestCase
             'prepareTVs/processTVs ignored: includeTVs is empty',
             implode("\n", array_column($tools->getTime(false), 'message'))
         );
+
+        // The array form goes through the same normalization on the
+        // direct CoreTools path instead of fataling in explode().
+        $arrayTools = new \ModxPro\PdoTools\CoreTools($this->modx, [
+            'includeTVs' => 'tvA89',
+            'prepareTVs' => ['tvA89'],
+        ]);
+        $arrayRows = $arrayTools->prepareRows([['id' => 1, 'pagetitle' => 'T89']]);
+        $this->assertSame([['id' => 1, 'pagetitle' => 'T89']], $arrayRows);
     }
 
     public function testDeprecatedAliasWarnsOncePerAlias(): void
