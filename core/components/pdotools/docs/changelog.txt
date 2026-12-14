@@ -72,6 +72,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#68] [pdoNeighbors] `&loop` now fills the empty side cyclically with up to `&limit` neighbors from the opposite end instead of a single wrap-around element (with `&limit=0` a single wrap element is used, as before), never including the resource itself — a solo resource no longer becomes its own prev neighbor. Ids already present in the opposite bucket are not duplicated by the fill.
 
+- [#71] [pdoNeighbors] In chunks mode `&toPlaceholder` is no longer silently lost when `&toSeparatePlaceholders` is also given: both placeholder mechanisms are now honored together (as in the data/json branches), with `toPlaceholder` receiving the same rendered output the single-parameter call produces.
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.
