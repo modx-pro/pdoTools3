@@ -303,15 +303,24 @@ class ConfigAndTimingsTest extends TestCase
         // #44: Fenom is a shared service; a per-call cachePath must
         // also retarget the compile dir on the second call in the same
         // request (the service itself is created only once).
-        $first = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => '/custom/cache/first']);
+        // #96: absolute cachePaths outside MODX_CORE_PATH are used as
+        // given (temp dirs keep this off the real filesystem root).
+        $base96 = sys_get_temp_dir() . '/pdotools44sync-' . uniqid('', true);
+        $firstCache = $base96 . '/first';
+        $secondCache = $base96 . '/second';
+        $first = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => $firstCache]);
         $fenom = $first->getFenom();
         $initial = $fenom->getCompileDir();
 
-        $second = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => '/custom/cache/second']);
+        $second = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => $secondCache]);
         $this->assertSame($fenom, $second->getFenom());
         $this->assertNotSame($initial, $fenom->getCompileDir());
         $this->assertSame(
-            'custom/cache/second/file',
+            $secondCache . '/file',
+            rtrim($fenom->getCompileDir(null), '/')
+        );
+        $this->assertSame(
+            trim(str_replace(MODX_CORE_PATH, '', $secondCache . '/file'), '/'),
             $fenom->getCompileDir()
         );
 

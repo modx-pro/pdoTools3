@@ -508,7 +508,10 @@ class CoreTools
             ? trim(str_replace(MODX_CORE_PATH, '', $currentCompileDir), '/')
             : null;
         if (!$customized && $currentStripped !== $compileDir) {
-            $fenom->setCompileDir($compileDir);
+            // #96: pass the absolute cachePath as given; the stripped
+            // relative form above is only for comparison.
+            $absoluteCompileDir = rtrim((string)$this->config('cachePath'), '/') . '/file';
+            $fenom->setCompileDir($absoluteCompileDir === '/file' ? $compileDir : $absoluteCompileDir);
             $pathsChanged = true;
         }
         // The file provider captures elementsPath in its constructor;
