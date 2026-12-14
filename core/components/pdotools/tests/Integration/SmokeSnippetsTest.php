@@ -596,6 +596,38 @@ class SmokeSnippetsTest extends ModxTestCase
         }
     }
 
+    public function testSmokePdoSeo(): void
+    {
+        // #145: placeholders by default, rendered head block on
+        // request, pagination robots (both syntaxes of tplHead are
+        // covered by the stand matrix; MODX syntax here).
+        $childId = $this->childIds['A'];
+
+        $out = (string)$this->runPdoSnippet('pdoSeo', ['id' => $childId]);
+        $this->assertSame('', $out);
+        $this->assertStringContainsString('SmokeChildA', (string)self::$modx->getPlaceholder('seoTitle'));
+        $this->assertSame('index,follow', self::$modx->getPlaceholder('seoRobots'));
+        $this->assertIsArray(json_decode((string)self::$modx->getPlaceholder('jsonLd'), true));
+
+        $out = (string)$this->runPdoSnippet('pdoSeo', [
+            'id' => $childId,
+            'tplHead' => '@INLINE <title>[[+seoTitle]]</title>',
+        ]);
+        $this->assertStringContainsString('<title>SmokeChildA', $out);
+
+        $_GET['page'] = '2';
+        try {
+            $out = (string)$this->runPdoSnippet('pdoSeo', [
+                'id' => $childId,
+                'tplHead' => '@INLINE C:[[+seoCanonical]] R:[[+seoRobots]]',
+            ]);
+            $this->assertStringContainsString('page=2', $out);
+            $this->assertStringContainsString('R:noindex,follow', $out);
+        } finally {
+            unset($_GET['page']);
+        }
+    }
+
     public function testSmokePdoSitemap(): void
     {
         // Data return (safe in-process mode).
