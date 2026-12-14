@@ -152,6 +152,10 @@ $tmp = [
         'type' => 'combo-boolean',
         'value' => true,
     ],
+    'includeContent' => [
+        'type' => 'combo-boolean',
+        'value' => true,
+    ],
     'loop' => [
         'type' => 'combo-boolean',
         'value' => true,

@@ -101,6 +101,52 @@ class SnippetPdoCrumbsTest extends ModxTestCase
         }
     }
 
+    public function testIncludeContentGatesContent(): void
+    {
+        // #80: crumb rows selected every field unconditionally and content
+        // ignored &includeContent; it is now gated like in Fetch.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pcrumbs80_parent', 0, $template);
+        $child = $this->createResource('Crumbs80Child', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+        self::$modx->getContext('web')->prepare(true);
+
+        try {
+            $base = [
+                'to' => (int)$child->get('id'),
+                'showCurrent' => 1,
+                'tpl' => '@INLINE [[+pagetitle]]|[[+content]];',
+                'tplCurrent' => '@INLINE [[+pagetitle]]|[[+content]];',
+                'outputSeparator' => '/',
+            ];
+
+            $out = (string)$this->runPdoSnippet('pdoCrumbs', $base + ['includeContent' => 0]);
+            $this->assertStringContainsString('Crumbs80Child|[[+content]]', $out);
+            $this->assertStringNotContainsString('test resource Crumbs80Child', $out);
+
+            $out = (string)$this->runPdoSnippet('pdoCrumbs', $base + ['includeContent' => 1]);
+            $this->assertStringContainsString('Crumbs80Child|test resource Crumbs80Child', $out);
+
+            // The select gate also keeps content when includeContent is on
+            // and useWeblinkUrl is off.
+            $out = (string)$this->runPdoSnippet('pdoCrumbs', $base + ['includeContent' => 1, 'useWeblinkUrl' => 0]);
+            $this->assertStringContainsString('Crumbs80Child|test resource Crumbs80Child', $out);
+
+            // Both off: the select drops content and the row helper is a no-op.
+            $out = (string)$this->runPdoSnippet('pdoCrumbs', $base + ['includeContent' => 0, 'useWeblinkUrl' => 0]);
+            $this->assertStringContainsString('Crumbs80Child|[[+content]]', $out);
+
+            // Default call keeps the historical output (property true).
+            $out = (string)$this->runPdoSnippet('pdoCrumbs', $base);
+            $this->assertStringContainsString('Crumbs80Child|test resource Crumbs80Child', $out);
+        } finally {
+            $child->remove();
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+        }
+    }
+
     private function createResource(string $pagetitle, int $parent, int $template): modDocument
     {
         $resource = self::$modx->newObject(modDocument::class);

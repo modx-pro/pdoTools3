@@ -151,6 +151,15 @@ if (!empty($exclude)) {
 
 // Fields to select
 $resourceColumns = array_keys($modx->getFieldMeta($class));
+// #80: same gate as Fetch: content is selected only when it can be
+// exposed (&includeContent explicitly on) or feeds the weblink
+// target (&useWeblinkUrl); without the parameter nothing is dropped.
+if (!$pdoFetch->shouldSelectContent()) {
+    $key = array_search('content', $resourceColumns);
+    if ($key !== false) {
+        unset($resourceColumns[$key]);
+    }
+}
 $select = [$alias => implode(',', $resourceColumns)];
 
 // Add custom parameters
@@ -205,6 +214,9 @@ if (!empty($rows) && is_array($rows)) {
         } else {
             $row['link'] = $pdoFetch->makeUrl($row['id'], $row);
         }
+
+        // #80: content is a weblink-target input, not output.
+        $row = $pdoFetch->hideContentUnlessIncluded($row);
 
         $row = array_merge(
             $scriptProperties,

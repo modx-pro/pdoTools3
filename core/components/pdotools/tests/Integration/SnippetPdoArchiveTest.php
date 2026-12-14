@@ -7,6 +7,7 @@ namespace ModxPro\PdoTools\Tests\Integration;
 use MODX\Revolution\modDocument;
 use MODX\Revolution\modTemplateVar;
 use MODX\Revolution\modTemplateVarResource;
+use MODX\Revolution\modWebLink;
 
 class SnippetPdoArchiveTest extends ModxTestCase
 {
@@ -149,6 +150,75 @@ class SnippetPdoArchiveTest extends ModxTestCase
             }
             $second->remove();
             $first->remove();
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
+    public function testIncludeContentGatesContent(): void
+    {
+        // #80: content may be selected for the weblink target, but it is
+        // exposed only with &includeContent=1. The archive declares the
+        // property with a false default, so the default call hides it too.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_parch80_parent', 0, $template);
+        $child = $this->createResource('Parch80Child', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+
+        try {
+            $base = [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'tpl' => '@INLINE [[+pagetitle]]|[[+content]];',
+            ];
+
+            $out = (string)$this->runPdoSnippet('pdoArchive', $base);
+            $this->assertStringContainsString('Parch80Child|[[+content]];', $out);
+            $this->assertStringNotContainsString('test resource Parch80Child', $out);
+
+            $out = (string)$this->runPdoSnippet('pdoArchive', $base + ['includeContent' => 1]);
+            $this->assertStringContainsString('Parch80Child|test resource Parch80Child', $out);
+        } finally {
+            $child->remove();
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
+    public function testWeblinkLinkResolvesBeforeContentIsHidden(): void
+    {
+        // #80: content is the weblink target and is removed only after
+        // [[+link]] has been computed.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_parch80wl_parent', 0, $template);
+        $target = $this->createResource('parch80wl-target', 0, $template);
+        $weblink = self::$modx->newObject(modWebLink::class);
+        $weblink->fromArray([
+            'pagetitle' => 'Parch80WlLink',
+            'alias' => 'parch80-wl-link',
+            'parent' => (int)$parent->get('id'),
+            'template' => $template,
+            'published' => 1,
+            'deleted' => 0,
+            'hidemenu' => 1,
+            'content' => '[[~' . $target->get('id') . ']]',
+        ], '', true, true);
+        $weblink->save();
+        self::$modx->cacheManager->clearCache();
+
+        try {
+            $out = (string)$this->runPdoSnippet('pdoArchive', [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'tpl' => '@INLINE [[+pagetitle]]|[[+link]]|[[+content]];',
+            ]);
+
+            $this->assertSame(1, preg_match('/Parch80WlLink\|([^|]+)\|/', $out, $matches));
+            $this->assertStringNotContainsString('[[~', $matches[1]);
+            $this->assertStringContainsString('|[[+content]];', $out);
+        } finally {
+            $weblink->remove();
+            $target->remove();
             $parent->remove();
             self::$modx->cacheManager->clearCache();
         }

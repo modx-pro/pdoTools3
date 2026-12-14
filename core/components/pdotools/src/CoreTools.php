@@ -734,6 +734,39 @@ class CoreTools
 
 
     /**
+     * Whether the content field may be selected and exposed: it is
+     * needed with &includeContent on, or when &useWeblinkUrl must
+     * resolve a weblink target (#80).
+     *
+     * @return bool
+     */
+    public function shouldSelectContent()
+    {
+        return !(isset($this->config['includeContent'])
+            && empty($this->config['includeContent'])
+            && empty($this->config['useWeblinkUrl']));
+    }
+
+
+    /**
+     * Remove the content field from a row unless &includeContent is on
+     * (#80). content may still be selected to resolve a weblink target;
+     * call this after [[+link]] has been computed.
+     *
+     * @param array $row
+     * @return array
+     */
+    public function hideContentUnlessIncluded(array $row)
+    {
+        if (isset($this->config['includeContent']) && empty($this->config['includeContent'])) {
+            unset($row['content']);
+        }
+
+        return $row;
+    }
+
+
+    /**
      * Process and return the output from a Chunk by name.
      *
      * @param string $name The name of the chunk.
@@ -743,6 +776,7 @@ class CoreTools
      *
      * @return mixed The processed output of the Chunk.
      */
+
     public function getChunk($name = '', array $properties = [], $fastMode = false)
     {
         $properties = $this->prepareRow($properties);

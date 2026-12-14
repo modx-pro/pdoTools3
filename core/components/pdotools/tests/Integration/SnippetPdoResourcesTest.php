@@ -80,6 +80,49 @@ class SnippetPdoResourcesTest extends ModxTestCase
         }
     }
 
+    public function testDataReturnHidesContentUnlessIncluded(): void
+    {
+        // #80: raw data rows honor &includeContent too (content may be
+        // selected for a weblink target, but it is not exposed).
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pres80_parent', 0, $template);
+        $child = $this->createResource('Res80Child', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+
+        try {
+            $base = [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'return' => 'data',
+                'useWeblinkUrl' => 1,
+            ];
+
+            $rows = $this->runPdoSnippet('pdoResources', $base + ['includeContent' => 0]);
+            $this->assertIsArray($rows);
+            $this->assertArrayNotHasKey('content', $rows[0]);
+
+            $rows = $this->runPdoSnippet('pdoResources', $base + ['includeContent' => 1]);
+            $this->assertIsArray($rows);
+            $this->assertSame('test resource Res80Child', $rows[0]['content']);
+
+            // Terminal encodings are gated too (Fetch json/serialize).
+            // Note: array_merge, not +, so 'return' actually overrides.
+            $json = (string)$this->runPdoSnippet('pdoResources', array_merge($base, ['return' => 'json', 'includeContent' => 0]));
+            $this->assertStringNotContainsString('"content"', $json);
+            $json = (string)$this->runPdoSnippet('pdoResources', array_merge($base, ['return' => 'json', 'includeContent' => 1]));
+            $this->assertStringContainsString('"content"', $json);
+
+            $serialized = (string)$this->runPdoSnippet('pdoResources', array_merge($base, ['return' => 'serialize', 'includeContent' => 0]));
+            $decoded = unserialize($serialized);
+            $this->assertIsArray($decoded);
+            $this->assertArrayNotHasKey('content', $decoded[0]);
+        } finally {
+            $child->remove();
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
     private function createResource(string $pagetitle, int $parent, int $template): modDocument
     {
         $resource = self::$modx->newObject(modDocument::class);
