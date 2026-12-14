@@ -122,11 +122,14 @@ class FenomCacheBlockTest extends ModxTestCase
         $this->assertSame($levelBefore, ob_get_level());
     }
 
-    public function testInvalidCacheNameFailsCompilation(): void
+    public function testInvalidCacheNameDegradesToRawContent(): void
     {
-        // Only plain string-literal names are accepted.
+        // Only plain string-literal names are accepted. The invalid
+        // name is a compile error, and #196 makes compile errors
+        // degrade to the raw content (uniformly with runtime ones)
+        // instead of an empty template.
         $this->makeChunk('__test_fenom_cache357_badname', '{cache $x}T{/cache}');
 
-        $this->assertSame('', $this->pdoTools()->getChunk('__test_fenom_cache357_badname', ['x' => 'name']));
+        $this->assertSame('{cache $x}T{/cache}', $this->pdoTools()->getChunk('__test_fenom_cache357_badname', ['x' => 'name']));
     }
 }
