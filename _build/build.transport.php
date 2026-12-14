@@ -37,12 +37,12 @@ unset($root);
 require_once MODX_CORE_PATH . 'vendor/autoload.php';
 require_once $sources['build'] . '/includes/functions.php';
 
-$modx = new \MODX\Revolution\modX();
+$modx = new modX();
 $modx->initialize('mgr');
 echo '<pre>'; /* used for nice formatting of log messages */
-$modx->setLogLevel(\MODX\Revolution\modX::LOG_LEVEL_INFO);
+$modx->setLogLevel(modX::LOG_LEVEL_INFO);
 $modx->setLogTarget('ECHO');
-$modx->services->add('error', new \MODX\Revolution\modError($modx));
+$modx->services->add('error', new modError($modx));
 $modx->error = $modx->services->get('error');
 
 $builder = new modPackageBuilder($modx);
