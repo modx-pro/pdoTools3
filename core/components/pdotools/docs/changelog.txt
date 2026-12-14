@@ -70,6 +70,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#67] [pdoNeighbors] `&limit=0` now means unlimited neighbors on both sides (as `&limit=0` elsewhere in pdoTools) instead of silently collapsing to the default 1 via the `empty()` normalization; empty/unset still defaults to 1 and negatives clamp to 1. With `&loop=1` at an edge resource the wrap-around neighbor is rendered once, in the prev bucket (bucket priority unchanged; at the last resource it adds nothing, the first neighbor already being in the unlimited prev list). Non-numeric limit values fall back to 1 as well.
 
+- [#68] [pdoNeighbors] `&loop` now fills the empty side cyclically with up to `&limit` neighbors from the opposite end instead of a single wrap-around element (with `&limit=0` a single wrap element is used, as before), never including the resource itself — a solo resource no longer becomes its own prev neighbor. Ids already present in the opposite bucket are not duplicated by the fill.
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.

@@ -270,6 +270,69 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         }
     }
 
+    public function testLoopFillsUpToLimitWithoutSelf(): void
+    {
+        // #68: &loop used to add exactly one wrap-around neighbor
+        // regardless of &limit, and a solo resource became its own
+        // prev. The empty side is now filled cyclically up to &limit
+        // elements (excluding the resource itself and ids already in
+        // the opposite bucket); a solo resource stays neighborless.
+        $template = (int)self::$modx->resource->get('template');
+        $created = [];
+
+        try {
+            $parent = $this->createTestResource('__test_neighbors68_parent', 0, $template);
+            $created[] = $parent;
+            $children = [];
+            for ($i = 1; $i <= 6; $i++) {
+                $child = $this->createTestResource('__test_neighbor68_' . $i, (int)$parent->get('id'), $template);
+                $child->set('menuindex', $i);
+                $child->save();
+                $created[] = $child;
+                $children[$i] = $child;
+            }
+            $soloParent = $this->createTestResource('__test_neighbors68_solo_parent', 0, $template);
+            $created[] = $soloParent;
+            $solo = $this->createTestResource('__test_neighbor68_solo', (int)$soloParent->get('id'), $template);
+            $created[] = $solo;
+            self::$modx->cacheManager->clearCache();
+
+            $base = [
+                'tplPrev' => '@INLINE [[+pagetitle]];',
+                'tplUp' => '@INLINE [[+pagetitle]];',
+                'tplNext' => '@INLINE [[+pagetitle]];',
+                'tplWrapper' => '@INLINE P:[[+prev]]U:[[+up]]N:[[+next]]',
+                'outputSeparator' => '',
+                'loop' => 1,
+            ];
+            $run = function (int $current, array $extra) use ($base): string {
+                return (string)$this->runPdoSnippet('pdoNeighbors', array_merge($base, $extra, ['id' => $current]));
+            };
+
+            // Last child, limit=3: next wraps to the first two
+            // (the third is already in prev and not duplicated).
+            $out = $run((int)$children[6]->get('id'), ['limit' => '3']);
+            $this->assertSame(
+                'P:__test_neighbor68_3;__test_neighbor68_4;__test_neighbor68_5;U:__test_neighbors68_parent;N:__test_neighbor68_1;__test_neighbor68_2;',
+                $out
+            );
+
+            // First child, limit=3: prev wraps to the last two
+            // (the rest are already in next).
+            $out = $run((int)$children[1]->get('id'), ['limit' => '3']);
+            $this->assertSame(
+                'P:__test_neighbor68_5;__test_neighbor68_6;U:__test_neighbors68_parent;N:__test_neighbor68_2;__test_neighbor68_3;__test_neighbor68_4;',
+                $out
+            );
+
+            // Solo resource: no neighbors at all, never itself.
+            $out = $run((int)$solo->get('id'), ['limit' => '3']);
+            $this->assertSame('P:U:__test_neighbors68_solo_parent;N:', $out);
+        } finally {
+            $this->removeTestResources($created);
+        }
+    }
+
     /**
      * @return array{0: modResource, 1: array<int, modResource>}
      */

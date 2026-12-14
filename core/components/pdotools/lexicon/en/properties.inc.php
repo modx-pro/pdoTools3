@@ -160,7 +160,7 @@ $_lang['pdotools_prop_tplParentRowHere'] = 'Name of the chunk containing the tem
 $_lang['pdotools_prop_tplStart'] = 'Name of the chunk containing the template for the start item, if enabled via the &displayStart parameter. Note: the default template shows the start item but does not link it. If you do not need a link, a class can be applied to the default template using the parameter &firstClass=`className`.';
 
 $_lang['pdotools_prop_ultimate'] = 'Parameters &top and &topLevel works as in snippet UltimateParent. Without &top/&topLevel, selects the topmost ancestor.';
-$_lang['pdotools_prop_loop'] = 'Loop the links. If there no link to the next page, make the link to the first page and vice versa';
+$_lang['pdotools_prop_loop'] = 'Loop the links. If there no link to the next page, make the link to the first page and vice versa. Fills the empty side with up to &limit neighbors from the opposite end; with &limit=0 a single wrap-around neighbor is used.';
 
 $_lang['pdotools_prop_countChildren'] = 'Display the exact number of active descendants of the document at any nesting depth in placeholder [[+children]].';
 
