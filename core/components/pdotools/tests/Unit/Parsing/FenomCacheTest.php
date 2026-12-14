@@ -93,6 +93,50 @@ class FenomCacheTest extends TestCase
         }
     }
 
+    public function testFileOriginChunkRefreshesOnSourceMtime(): void
+    {
+        // #96 (Codecov follow-up): @FILE-origin chunks have synthetic
+        // md5 names, so AUTO_RELOAD freshness must come from the
+        // source file mtime, not the provider lookup.
+        $base = sys_get_temp_dir() . '/pdotools96file-' . uniqid('', true);
+        $this->ensureCompileDir($base);
+        $sourceFile = $base . '/item.tpl';
+        file_put_contents($sourceFile, 'V1-{$x}');
+        $cachePath = $base . '/cache';
+
+        try {
+            $chunk = [
+                'content' => 'V1-{$x}',
+                'binding' => 'modchunk',
+                'origin' => 'FILE',
+                'sourceFile' => $sourceFile,
+                'name' => 'file96name',
+            ];
+
+            $tools = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools->config(['useFenomCache' => true, 'cachePath' => $cachePath]);
+            $fenom = new Fenom($this->modx, $tools);
+            $this->assertSame('V1-A', $fenom->process($chunk, ['x' => 'A']));
+
+            // Fresh instance: compile file exists and is newer than source.
+            $tools2 = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools2->config(['useFenomCache' => true, 'cachePath' => $cachePath]);
+            $fenom2 = new Fenom($this->modx, $tools2);
+            $chunk['content'] = 'V2-{$x}';
+            file_put_contents($sourceFile, 'V2-{$x}');
+            touch($sourceFile, time() + 2);
+            $this->assertSame('V2-A', $fenom2->process($chunk, ['x' => 'A']));
+        } finally {
+            foreach (glob($cachePath . '/file/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($cachePath . '/file');
+            @rmdir($cachePath);
+            @unlink($sourceFile);
+            @rmdir($base);
+        }
+    }
+
     public function testUseFenomCacheOffWritesNoCompileFile(): void
     {
         $cachePath = rtrim(MODX_CORE_PATH, '/') . '/cache/pdotools-filecache';
