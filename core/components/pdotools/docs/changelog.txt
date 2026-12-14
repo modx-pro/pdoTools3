@@ -88,6 +88,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#83] [CoreTools] `getTime()` appended the `Total time` and `Memory usage` rows to the timings log on every call, so repeated reads (a snippet `showLog` plus caller code calling `getTime()` again on the same instance) duplicated both totals and left stale totals behind later `addTime()` entries. The totals are now computed into a local copy at read time: repeated `getTime()`/`getTime(false)` calls are idempotent, the stored log is not mutated by reading, and entries added between reads land before fresh totals.
 
+- [#84] [CoreTools] `addTime()` treated an explicit `0` delta as unset (`if (!$delta)`), substituting the computed delta from the previous entry, so there was no way to log a zero-duration checkpoint. Only `null` now means "compute it"; `0`/`0.0`/`'0'` (and `false`/`''` via a float cast) are recorded as `0.0000000`. Internal callers passing measured float deltas are unaffected (a measured `0.0` now records a real zero instead of the delta from the previous entry).
+
 ### Changed
 
 - [#78] [pdoArchive] [pdoResources] [pdoUsers] The `&totalVar` lexicon (en/ru/de) promised a placeholder that was in fact only filled when `&setTotal=1` (or inside pdoPage, which forces it). `&setTotal` deliberately defaults to false (#48) and counting costs an extra derived COUNT query per call, so the behaviour is unchanged and the documentation now states the opt-in explicitly (the sql/ids return modes skip the count itself); pdoCrumbs/pdoNeighbors share the same gate under their own `pdocrumbs.total`/`pdoneighbors.total` names. A regression test pins the contract (placeholder absent without setTotal, equal to the unlimited total with it).
