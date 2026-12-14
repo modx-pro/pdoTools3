@@ -141,13 +141,27 @@ class SnippetPdoResourcesTest extends ModxTestCase
                 'parents' => $parent->get('id'),
                 'depth' => 0,
                 'return' => 'data',
+                'sortby' => 'pagetitle',
+                'sortdir' => 'ASC',
             ];
 
             $out = $this->runPdoSnippet('pdoResources', $base + ['toPlaceholder' => 'resData160']);
             $this->assertIsArray($out);
             $stored = self::$modx->getPlaceholder('resData160');
             $this->assertIsArray($stored);
+            $this->assertSame($out, $stored);
             $this->assertSame(['Res160Alpha', 'Res160Beta'], array_column($stored, 'pagetitle'));
+
+            // The placeholder receives the post-#80 rows: with
+            // includeContent off, content is absent there too.
+            $out = $this->runPdoSnippet('pdoResources', $base + [
+                'includeContent' => 0,
+                'toPlaceholder' => 'resData160',
+            ]);
+            $this->assertIsArray($out);
+            $stored = self::$modx->getPlaceholder('resData160');
+            $this->assertIsArray($stored);
+            $this->assertArrayNotHasKey('content', $stored[0]);
 
             // Both placeholder parameters in a single data call: the
             // separate placeholders are flattened by setPlaceholders
