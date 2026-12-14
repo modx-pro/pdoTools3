@@ -564,21 +564,25 @@ class CoreTools
      */
     public function getTime($string = true)
     {
-        $this->timings[] = [
+        // #83: totals are presentation, not log entries: append them
+        // to a copy so repeated reads stay idempotent and addTime()
+        // calls between reads land before fresh totals.
+        $timings = $this->timings;
+        $timings[] = [
             'time' => number_format(round(microtime(true) - $this->start, 7), 7),
             'message' => '<b>Total time</b>',
         ];
-        $this->timings[] = [
+        $timings[] = [
             'time' => number_format(round((memory_get_usage(true)), 2), 0, ',', ' '),
             'message' => '<b>Memory usage</b>',
         ];
 
         if (!$string) {
-            return $this->timings;
+            return $timings;
         }
 
         $res = '';
-        foreach ($this->timings as $v) {
+        foreach ($timings as $v) {
             $res .= $v['time'] . ': ' . $v['message'] . "\n";
         }
 
