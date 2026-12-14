@@ -214,9 +214,7 @@ class Fenom extends \Fenom
                 // \Exception; an eval ParseError would leave the
                 // buffer unbalanced and swallow the rest of the
                 // page. Restore the level before degrading to raw.
-                while (ob_get_level() > $obLevel) {
-                    ob_end_clean();
-                }
+                while (ob_get_level() > $obLevel) { ob_end_clean(); }
                 $this->logFenomError($e, $name, $content, $source, 'runtime');
             }
         }

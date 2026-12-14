@@ -78,6 +78,30 @@ class FenomErrorLogTest extends TestCase
         $this->assertCount(1, $errors);
     }
 
+    public function testRuntimeErrorReturnsRawContent(): void
+    {
+        // #196 follow-up (Codecov): the fetch() catch path — a
+        // template that compiles but throws at runtime degrades to
+        // the raw content with a runtime-error log line.
+        $content = 'RUNTIME196_BEFORE {$x|upper} RUNTIME196_AFTER';
+        $out = $this->fenom()->process([
+            'content' => $content,
+            'binding' => 'modchunk',
+            'origin' => '',
+            'id' => 197,
+            'name' => 'tpl.runtime.197',
+            'elementName' => 'tpl.runtime.197',
+        ], ['x' => []]);
+
+        $this->assertSame($content, $out);
+        $errors = array_values(array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_ERROR
+                && str_contains((string)($l['message'] ?? ''), 'runtime error')
+        ));
+        $this->assertCount(1, $errors);
+    }
+
     public function testBangPrefixedModifierNamesWarnOncePerName(): void
     {
         // #134: '!' in a Fenom modifier name mimics the uncacheable
