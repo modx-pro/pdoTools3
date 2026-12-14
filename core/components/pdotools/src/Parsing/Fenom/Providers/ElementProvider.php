@@ -27,8 +27,6 @@ abstract class ElementProvider implements ProviderInterface
 
     abstract protected function nameField(): string;
 
-    abstract protected function listColumn(): string;
-
     public function templateExists(string $tpl): bool
     {
         return (bool)$this->modx->getCount($this->elementClass(), $this->lookupCriteria($tpl));
@@ -63,8 +61,9 @@ abstract class ElementProvider implements ProviderInterface
             }
         }
 
-        // Fenom AUTO_RELOAD compares this to getLastModified(); must be stable.
-        $time = $this->getLastModified($name);
+        // Fenom AUTO_RELOAD compares this to getLastModified(); must be
+        // stable, and derived from the element already fetched above.
+        $time = $element ? $this->lastModifiedOf($element) : 0.0;
 
         return $content;
     }
@@ -80,6 +79,14 @@ abstract class ElementProvider implements ProviderInterface
             return 0.0;
         }
 
+        return $this->lastModifiedOf($element);
+    }
+
+    /**
+     * @param mixed $element modElement-like object
+     */
+    private function lastModifiedOf($element): float
+    {
         if (method_exists($element, 'isStatic') && $element->isStatic() && ($file = $element->getSourceFile())) {
             $mtime = @filemtime($file);
 
@@ -98,13 +105,21 @@ abstract class ElementProvider implements ProviderInterface
 
     public function verify(array $templates): bool
     {
+        // Render::isValid() relies on verify() for multi-template
+        // dependencies: every recorded mtime must still match.
+        foreach ($templates as $tpl => $mtime) {
+            if ($this->getLastModified((string)$tpl) != (float)$mtime) {
+                return false;
+            }
+        }
+
         return true;
     }
 
     public function getList(): iterable
     {
         $c = $this->modx->newQuery($this->elementClass());
-        $c->select($this->listColumn());
+        $c->select($this->nameField());
         if ($c->prepare() && $c->stmt->execute()) {
             return $c->stmt->fetchAll(PDO::FETCH_COLUMN);
         }
@@ -112,13 +127,19 @@ abstract class ElementProvider implements ProviderInterface
         return [];
     }
 
+    private function numericId(string $tpl): ?int
+    {
+        return is_numeric($tpl) && (float)$tpl > 0 ? (int)$tpl : null;
+    }
+
     /**
      * @return array<string, int|string>|int
      */
     protected function lookupCriteria(string $tpl)
     {
-        if (is_numeric($tpl) && (float)$tpl > 0) {
-            return (int)$tpl;
+        $id = $this->numericId($tpl);
+        if ($id !== null) {
+            return $id;
         }
 
         return [$this->nameField() => $tpl];
@@ -129,8 +150,9 @@ abstract class ElementProvider implements ProviderInterface
      */
     protected function objectCriteria(string $tpl): array
     {
-        if (is_numeric($tpl) && (float)$tpl > 0) {
-            return ['id' => (int)$tpl];
+        $id = $this->numericId($tpl);
+        if ($id !== null) {
+            return ['id' => $id];
         }
 
         return [$this->nameField() => $tpl];

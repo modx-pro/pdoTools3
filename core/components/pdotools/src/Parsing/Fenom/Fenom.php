@@ -126,16 +126,50 @@ class Fenom extends \Fenom
             $useCache = !empty($this->pdoTools->config('useFenomCache'));
             $file = rtrim((string)$this->_compile_dir, '/') . '/' . $this->getCompileName($name);
             if ($useCache && is_file($file)) {
-                $fenom = $this;
-                $loaded = include $file;
-                if ($loaded instanceof Render) {
-                    $tpl = $loaded;
+                // Named (DB) chunks can go stale: with AUTO_RELOAD on,
+                // reuse the file only while it is not older than the
+                // element. Content-addressed (md5) names never stale.
+                $fresh = true;
+                if (($this->getOptions() & \Fenom::AUTO_RELOAD)
+                    && $name !== md5($content)
+                    && ($slash = strpos($name, '/')) !== false
+                ) {
+                    try {
+                        $provider = $this->getProvider(
+                            substr($name, 0, $slash) === 'modtemplate' ? 'template' : null
+                        );
+                        clearstatcache(true, $file);
+                        $fresh = filemtime($file) >= $provider->getLastModified(substr($name, $slash + 1));
+                    } catch (\Throwable $e) {
+                        $fresh = false;
+                    }
+                }
+                if ($fresh) {
+                    try {
+                        // Compiled templates expect $fenom in scope (#116).
+                        $fenom = $this;
+                        $loaded = include $file;
+                        if ($loaded instanceof Render) {
+                            $tpl = $loaded;
+                        }
+                    } catch (\Throwable $e) {
+                        // A torn/stale compile file must not fatal the
+                        // request: drop it and recompile below.
+                        @unlink($file);
+                    }
                 }
             }
             if (!$tpl) {
                 $tpl = $this->_compileChunk($content, $name, $source);
                 if ($tpl && $useCache) {
-                    @file_put_contents($file, $tpl->getTemplateCode());
+                    // Atomic publish: concurrent first hits must never
+                    // include a partially written compile file.
+                    $tmpFile = $file . '.' . uniqid('', true) . '.tmp';
+                    if (@file_put_contents($tmpFile, $tpl->getTemplateCode()) !== false) {
+                        @rename($tmpFile, $file);
+                    } else {
+                        @unlink($tmpFile);
+                    }
                 }
             }
             if ($tpl) {
@@ -195,17 +229,22 @@ class Fenom extends \Fenom
 
     /**
      * Directory currently used for compiled templates (#44).
-     * Fenom 3.1.1 added the optional $scm (compile-store) argument:
-     * delegate it to the parent so its internal lookups keep working,
-     * and keep returning the stripped MODX-relative path otherwise.
+     * Fenom 3.1.1 internal compile/load paths always call
+     * getCompileDir($scm) with an explicit argument (null for the
+     * default provider): those must get the parent's absolute path,
+     * or native cache writes land relative to the process CWD.
+     * External no-argument calls keep the historical stripped
+     * MODX-relative form that CoreTools change detection compares
+     * against; CoreTools::getFenom() now normalizes both sides, so
+     * either form compares correctly there.
      */
     public function getCompileDir(?string $scm = null): string
     {
-        if ($scm !== null) {
-            return parent::getCompileDir($scm);
+        if (func_num_args() === 0) {
+            return $this->compileDir ?? parent::getCompileDir($scm);
         }
 
-        return $this->compileDir ?? parent::getCompileDir();
+        return parent::getCompileDir($scm);
     }
 
     /**
@@ -266,7 +305,8 @@ class Fenom extends \Fenom
             $baseName = substr($name, $pos + 1);
         }
         $property = new \ReflectionProperty($tpl, '_base_name');
-        $property->setAccessible(true);
+        // No setAccessible(): reflection ignores visibility since PHP 8.1,
+        // and the call itself is deprecated since PHP 8.5.
         $property->setValue($tpl, $baseName);
     }
 
@@ -521,7 +561,7 @@ class Fenom extends \Fenom
             return wordwrap($string, $width, $break, true);
         };
 
-        $this->_modifiers['fuzzydate'] = function ($date, $format = 'M j') use ($modx) {
+        $this->_modifiers['fuzzydate'] = function ($date, $format = '%b %e') use ($modx) {
             $output = '&mdash;';
 
             if (!empty($date)) {
@@ -920,8 +960,10 @@ class Fenom extends \Fenom
     /**
      * Resolve a modifier: registered / allowed first, then a MODX snippet of the same name.
      *
-     * Do not call parent::getModifier(): Fenom::_loadModifier() requires a non-null Template,
-     * while compiled templates invoke getModifier($name) with null at runtime.
+     * Do not delegate to parent::getModifier() for unknown names: in
+     * Fenom 3.1.1 _loadModifier() must return ?string (a file path), so
+     * a snippet Closure cannot come from that path; compiled templates
+     * also invoke getModifier($name) with a null template at runtime.
      */
     public function getModifier(string $modifier, ?\Fenom\Template $template = null): ?callable
     {

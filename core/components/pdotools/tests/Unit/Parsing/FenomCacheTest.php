@@ -7,23 +7,26 @@ namespace ModxPro\PdoTools\Tests\Unit\Parsing;
 use ModxPro\PdoTools\CoreTools;
 use ModxPro\PdoTools\Parsing\Fenom\Fenom;
 use ModxPro\PdoTools\Tests\TestCase;
-use Fenom\Render;
-use ReflectionClass;
 
 class FenomCacheTest extends TestCase
 {
+    private function cleanCompileDir(string $fileDir): void
+    {
+        if (is_dir($fileDir)) {
+            foreach (glob($fileDir . '/*.php') ?: [] as $f) {
+                @unlink($f);
+            }
+        } else {
+            $this->ensureCompileDir($fileDir);
+        }
+    }
+
     public function testUseFenomCacheWritesAndReloadsCompileFile(): void
     {
         // setCompileDir() always rebuilds paths under MODX_CORE_PATH.
         $cachePath = rtrim(MODX_CORE_PATH, '/') . '/cache/pdotools-filecache';
         $fileDir = $cachePath . '/file';
-        if (is_dir($fileDir)) {
-            foreach (glob($fileDir . '/*.php') ?: [] as $f) {
-                @unlink($f);
-            }
-        } elseif (!mkdir($fileDir, 0777, true) && !is_dir($fileDir)) {
-            $this->fail('Cannot create Fenom compile dir');
-        }
+        $this->cleanCompileDir($fileDir);
 
         $tools = new CoreTools($this->modx, ['useFenom' => true]);
         $tools->config([
@@ -38,27 +41,38 @@ class FenomCacheTest extends TestCase
 
         $this->assertSame('42', $fenom1->process('{var $x = 42}{$x}'));
 
-        $compileDir = $this->compileDir($fenom1);
-        $files = glob(rtrim($compileDir, '/') . '/*.php') ?: [];
+        $files = glob(rtrim($fenom1->getCompileDir(null), '/') . '/*.php') ?: [];
         $this->assertNotEmpty($files, 'useFenomCache must write a compile file');
 
-        $fenom2 = new Fenom($this->modx, $tools);
+        // A fresh tools/fenom pair (no shared request store) must hit
+        // the file cache written above and render the same output.
+        $tools2 = new CoreTools($this->modx, ['useFenom' => true]);
+        $tools2->config([
+            'useFenomCache' => true,
+            'cachePath' => $cachePath,
+        ]);
+        $fenom2 = new Fenom($this->modx, $tools2);
         $name = md5('{var $x = 42}{$x}');
-        $file = rtrim($this->compileDir($fenom2), '/') . '/' . $fenom2->getCompileName($name);
-        $this->assertFileExists($file);
-
-        $fenom = $fenom2;
-        $loaded = include $file;
-        $this->assertInstanceOf(Render::class, $loaded);
-        $this->assertSame('42', $loaded->fetch([]));
+        $this->assertFileExists(
+            rtrim($fenom2->getCompileDir(null), '/') . '/' . $fenom2->getCompileName($name)
+        );
+        $this->assertSame('42', $fenom2->process('{var $x = 42}{$x}'));
     }
 
-    private function compileDir(Fenom $fenom): string
+    public function testUseFenomCacheOffWritesNoCompileFile(): void
     {
-        $ref = new ReflectionClass(\Fenom::class);
-        $prop = $ref->getProperty('_compile_dir');
-        $prop->setAccessible(true);
+        $cachePath = rtrim(MODX_CORE_PATH, '/') . '/cache/pdotools-filecache';
+        $fileDir = $cachePath . '/file';
+        $this->cleanCompileDir($fileDir);
 
-        return (string)$prop->getValue($fenom);
+        $tools = new CoreTools($this->modx, ['useFenom' => true]);
+        $tools->config([
+            'useFenomCache' => false,
+            'cachePath' => $cachePath,
+        ]);
+
+        $fenom = new Fenom($this->modx, $tools);
+        $this->assertSame('42', $fenom->process('{var $x = 42}{$x}'));
+        $this->assertSame([], glob(rtrim($fenom->getCompileDir(null), '/') . '/*.php') ?: []);
     }
 }

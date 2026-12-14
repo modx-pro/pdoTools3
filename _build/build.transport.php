@@ -5,6 +5,7 @@ use MODX\Revolution\modX;
 use MODX\Revolution\Transport\modPackageBuilder;
 use MODX\Revolution\Transport\modTransportPackage;
 use MODX\Revolution\modCategory;
+use xPDO\Transport\xPDOTransport;
 
 /** @var \MODX\Revolution\modX $modx */
 
@@ -36,12 +37,12 @@ unset($root);
 require_once MODX_CORE_PATH . 'vendor/autoload.php';
 require_once $sources['build'] . '/includes/functions.php';
 
-$modx = new modX();
+$modx = new \MODX\Revolution\modX();
 $modx->initialize('mgr');
 echo '<pre>'; /* used for nice formatting of log messages */
-$modx->setLogLevel(modX::LOG_LEVEL_INFO);
+$modx->setLogLevel(\MODX\Revolution\modX::LOG_LEVEL_INFO);
 $modx->setLogTarget('ECHO');
-$modx->services->add('error', new modError($modx));
+$modx->services->add('error', new \MODX\Revolution\modError($modx));
 $modx->error = $modx->services->get('error');
 
 $builder = new modPackageBuilder($modx);
@@ -165,7 +166,7 @@ $builder->setPackageAttributes([
     'license' => file_get_contents($sources['docs'] . 'license.txt'),
     'readme' => file_get_contents($sources['docs'] . 'readme.txt'),
     'requires' => [
-        'php' => '>=8.1.0',
+        'php' => '>=8.2.0',
         'modx' => '>=3.0.0-beta',
     ],
 ]);

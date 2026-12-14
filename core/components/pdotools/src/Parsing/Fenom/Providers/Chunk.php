@@ -15,9 +15,4 @@ class Chunk extends ElementProvider
     {
         return 'name';
     }
-
-    protected function listColumn(): string
-    {
-        return 'name';
-    }
 }

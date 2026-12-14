@@ -57,9 +57,7 @@ class FenomModifiersTest extends TestCase
         };
 
         $compile = dirname(__DIR__, 3) . '/tmp/cache/pdotools/file';
-        if (!is_dir($compile) && !mkdir($compile, 0777, true) && !is_dir($compile)) {
-            $this->fail('Cannot create Fenom compile dir');
-        }
+        $this->ensureCompileDir($compile);
 
         $fenom = new \ModxPro\PdoTools\Parsing\Fenom\Fenom($this->modx, $tools);
         $cb = $fenom->getModifier('ghostSnippet', null);

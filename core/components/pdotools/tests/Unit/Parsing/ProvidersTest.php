@@ -46,7 +46,8 @@ class ProvidersTest extends TestCase
         $this->assertSame(0.0, $time);
         $this->assertSame(0.0, $provider->getLastModified('Missing'));
         $this->assertSame(0.0, $provider->getLastModified('42'));
-        $this->assertTrue($provider->verify(['Missing' => 1.0]));
+        $this->assertTrue($provider->verify(['Missing' => 0.0]));
+        $this->assertFalse($provider->verify(['Missing' => 1.0]));
         $this->assertSame([], $provider->getList());
     }
 
@@ -58,7 +59,8 @@ class ProvidersTest extends TestCase
         $this->assertSame('', $provider->getSource('MissingTpl', $time));
         $this->assertSame(0.0, $time);
         $this->assertSame(0.0, $provider->getLastModified('MissingTpl'));
-        $this->assertTrue($provider->verify(['MissingTpl' => 1.0]));
+        $this->assertTrue($provider->verify(['MissingTpl' => 0.0]));
+        $this->assertFalse($provider->verify(['MissingTpl' => 1.0]));
         $this->assertSame([], $provider->getList());
     }
 

@@ -16,8 +16,5 @@ class Template extends ElementProvider
         return 'templatename';
     }
 
-    protected function listColumn(): string
-    {
-        return 'templatename';
-    }
+
 }
