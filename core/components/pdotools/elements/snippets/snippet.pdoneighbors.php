@@ -105,14 +105,32 @@ if ($limit > 0) {
     $prev = array_splice($prev, $limit * -1);
 }
 if (!empty($loop)) {
+    // #68: fill the empty side cyclically from the opposite end, up
+    // to $limit elements (a single wrap element when unlimited),
+    // never including the resource itself; finite limits also
+    // exclude ids already in the opposite bucket.
+    $others = array_values(array_filter($ids, static function ($v) use ($id) {
+        return (int)$v['id'] !== (int)$id;
+    }));
+    $fillCount = $limit > 0 ? $limit : 1;
     if (!count($prev)) {
-        $v = end($ids);
-        $prev[] = $v['id'];
-    } else {
-        if (!count($next)) {
-            $v = reset($ids);
-            $next[] = $v['id'];
-        }
+        // With an unlimited next side every other id is already in
+        // $next, so the single wrap element is taken unfiltered
+        // (the #67 pinned behavior); finite limits exclude the
+        // opposite bucket to avoid duplicate neighbors.
+        $pool = $limit > 0
+            ? array_values(array_filter($others, static function ($v) use ($next) {
+                return !in_array($v['id'], $next);
+            }))
+            : $others;
+        $prev = array_column(array_slice($pool, -$fillCount), 'id');
+    } elseif (!count($next)) {
+        $pool = $limit > 0
+            ? array_values(array_filter($others, static function ($v) use ($prev) {
+                return !in_array($v['id'], $prev);
+            }))
+            : $others;
+        $next = array_column(array_slice($pool, 0, $fillCount), 'id');
     }
 }
 $ids = array_merge($prev, $next, [$resource->parent]);

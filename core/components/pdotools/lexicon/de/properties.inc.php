@@ -160,7 +160,7 @@ $_lang['pdotools_prop_tplParentRowHere'] = 'Name des Chunks, der das Template f�
 $_lang['pdotools_prop_tplStart'] = 'Name des Chunks, der das Template für das Startelement enthält, falls dies mittels des &displayStart-Parameters aktiviert wurde. Hinweis: Das Standard-Template zeigt das Startelement an, verlinkt es aber nicht. Wenn Sie keinen Link benötigen, kann dem Standard-Template eine Klasse zugeordnet werden, indem man den Parameter &firstClass=`className` verwendet.';
 
 $_lang['pdotools_prop_ultimate'] = 'Die Parameter &top und &topLevel funktionieren wie im Snippet UltimateParent. Ohne &top/&topLevel wird der oberste Vorfahre gewählt.';
-$_lang['pdotools_prop_loop'] = 'Links als Schleife: Wenn es keinen Link zur nächsten Seite gibt, den Link zur ersten Seite anzeigen und umgekehrt.';
+$_lang['pdotools_prop_loop'] = 'Links als Schleife: Wenn es keinen Link zur nächsten Seite gibt, den Link zur ersten Seite anzeigen und umgekehrt. Die leere Seite wird mit bis zu &limit Nachbarn vom gegenüberliegenden Ende aufgefüllt; bei &limit=0 wird ein einzelner Schleifen-Nachbar verwendet.';
 
 $_lang['pdotools_prop_countChildren'] = 'Die genaue Anzahl der aktiven Nachkommen des Dokumentes in beliebiger Verschachtelungstiefe im Platzhalter [[+children]] zur Verfügung stellen.';
 
