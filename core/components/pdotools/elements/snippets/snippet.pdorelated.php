@@ -169,11 +169,14 @@ if ($resource) {
         $userWhere = is_array($decodedWhere) ? $decodedWhere : [$userWhere];
     }
     $baseWhere = is_array($userWhere) ? $userWhere : [];
-    // Exclusions are appended as raw conditions so user keys (parent,
-    // class_key, id:!=) are never silently overwritten.
-    $baseWhere[] = '`id` != ' . (int)$resource->get('id');
-    if ($sameClass) {
-        $baseWhere[] = '`class_key` = ' . $modx->quote((string)$resource->get('class_key'));
+    // Exclusions keep the criteria form (raw conditions are
+    // ambiguous under TV joins) and never overwrite user keys;
+    // the recount below also skips the source row unconditionally.
+    if (!isset($baseWhere['id:!=']) && !isset($baseWhere['id:IN'])) {
+        $baseWhere['id:!='] = (int)$resource->get('id');
+    }
+    if ($sameClass && !isset($baseWhere['class_key'])) {
+        $baseWhere['class_key'] = (string)$resource->get('class_key');
     }
 
     $includeTVsRaw = $scriptProperties['includeTVs'] ?? '';
@@ -240,6 +243,9 @@ if ($resource) {
     foreach ($poolQueries as $poolConfig) {
         $pdoFetch->setConfig($poolConfig, false);
         foreach ((array)$pdoFetch->run() as $poolRow) {
+            if (!is_array($poolRow) || !isset($poolRow['id'])) {
+                continue;
+            }
             $poolRows[(int)$poolRow['id']] = $poolRow;
         }
     }
@@ -252,6 +258,9 @@ if ($resource) {
 // -- recount matches per candidate, filter, sort, slice --
 $scored = [];
 foreach ($poolRows as $row) {
+    if ($resource && (int)$row['id'] === (int)$resource->get('id')) {
+        continue;
+    }
     $matches = 0;
     $matchedTvs = [];
     foreach ($sourceValues as $tvName => $sourceSet) {
@@ -311,7 +320,9 @@ if ($sliced !== []) {
     $finalConfig['offset'] = 0;
     $finalById = [];
     foreach ((array)$pdoFetch->getCollection(modResource::class, ['id:IN' => $slicedIds], $finalConfig) as $finalRow) {
-        $finalById[(int)$finalRow['id']] = $finalRow;
+        if (is_array($finalRow) && isset($finalRow['id'])) {
+            $finalById[(int)$finalRow['id']] = $finalRow;
+        }
     }
 
     $useWeblinkUrl = !empty($scriptProperties['useWeblinkUrl']);
