@@ -109,6 +109,12 @@ class ErrorLog
         if ($hint !== '') {
             $lines[] = $hint;
         }
+        if ($phase === 'compile') {
+            // #196: plain JS/CSS is the usual compile-error source
+            // (the fenomSyntax gate matches across the whole script,
+            // the tokenizer then dies on the first non-Fenom brace).
+            $lines[] = 'Wrap plain JavaScript/CSS in {ignore}...{/ignore} (Fenom has no {literal} tag).';
+        }
         if (!empty($extra['compiled'])) {
             $compiled = self::relativePath((string)$extra['compiled']);
             if ($compiled !== '') {

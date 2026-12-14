@@ -198,7 +198,7 @@ class Fenom extends \Fenom
             }
             try {
                 $content = $tpl->fetch($properties);
-            } catch (Exception $e) {
+            } catch (\Throwable $e) {
                 $this->logFenomError($e, $name, $content, $source, 'runtime');
             }
         }
@@ -276,7 +276,9 @@ class Fenom extends \Fenom
      * @param string $name
      * @param array $source Element/resource facts for error labels
      *
-     * @return \Fenom\Template
+     * @return \Fenom\Template|null Null on compile error (#196):
+     *         the caller then returns the raw content instead of an
+     *         empty template, uniformly with the runtime phase.
      */
     protected function _compileChunk($content, $name = '', array $source = [])
     {
@@ -288,14 +290,19 @@ class Fenom extends \Fenom
             $this->setTemplateBaseName($tpl, $name);
             $tpl->compile();
             $this->pdoTools->addTime('Compiled Fenom chunk with name "' . $name . '"');
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             if ($this->modx->getOption('pdotools_fenom_save_on_errors')) {
                 // #92: section/key mirrored by the sourceDump path in logFenomError().
                 $this->pdoTools->setExactCache('error/' . $name, $content);
             }
             $this->logFenomError($e, $name, $content, $source, 'compile');
-            $tpl = $this->getRawTemplate()->source($name, '', false);
-            $this->setTemplateBaseName($tpl, $name);
+            // #196: no empty-template fallback (it turned a compile
+            // error into a white page / empty chunk). Returning null
+            // makes process() yield the raw content, like the
+            // runtime phase; the failure is deliberately not cached
+            // (neither store nor compile file), so the next request
+            // recompiles and logs again instead of hiding the error.
+            return null;
         }
 
         return $tpl;
@@ -330,7 +337,7 @@ class Fenom extends \Fenom
      * @param array $source
      * @param string $phase
      */
-    protected function logFenomError(Exception $e, $name, $content, array $source, $phase)
+    protected function logFenomError(\Throwable $e, $name, $content, array $source, $phase)
     {
         $label = ErrorLog::label($source, $name);
         $extra = [

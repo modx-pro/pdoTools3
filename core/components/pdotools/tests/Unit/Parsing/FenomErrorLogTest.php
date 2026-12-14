@@ -18,14 +18,52 @@ class FenomErrorLogTest extends TestCase
             'name' => 'tpl.product.row',
             'elementName' => 'tpl.product.row',
         ];
-        $this->fenom()->process($chunk);
+        $out = $this->fenom()->process($chunk);
 
-        $this->assertNotEmpty($this->modx->logs);
-        $logged = (string)$this->modx->logs[0]['message'];
+        // #196: a compile error returns the raw content (uniformly
+        // with the runtime phase) instead of an empty template, and
+        // the failure is not cached.
+        $this->assertSame('{var $limit = [[+limit]]}', $out);
+        $errorLogs = array_values(array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => str_contains((string)($l['message'] ?? ''), 'compile error')
+        ));
+        $this->assertNotEmpty($errorLogs);
+        $logged = (string)$errorLogs[0]['message'];
         $this->assertStringContainsString('chunk:tpl.product.row (#12)', $logged);
         $this->assertStringContainsString('cache name: modchunk/12', $logged);
         $this->assertStringContainsString('{$limit}', $logged);
-        $this->assertNotNull($this->pdoTools->getStore('modchunk/12', 'fenom'));
+        $this->assertStringContainsString('{ignore}', $logged);
+        $this->assertNull($this->pdoTools->getStore('modchunk/12', 'fenom'));
+    }
+
+    public function testCompileErrorOnScriptReturnsRawContent(): void
+    {
+        // #196: a Yandex-Metrika-like script trips the fenomSyntax
+        // gate and dies in the tokenizer on the first non-Fenom
+        // brace; the raw script must come back (logged), not ''.
+        $script = "(function(m,e,t,r,i){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};})"
+            . "(window,document,'script','x'); ym(87654321, 'init', {clickmap:true});";
+        $chunk = [
+            'content' => $script,
+            'binding' => 'modchunk',
+            'origin' => '',
+            'id' => 196,
+            'name' => 'tpl.metrika.196',
+            'elementName' => 'tpl.metrika.196',
+        ];
+
+        $out = $this->fenom()->process($chunk);
+
+        $this->assertSame($script, $out);
+        $this->assertNull($this->pdoTools->getStore('modchunk/196', 'fenom'));
+        $errors = array_values(array_filter(
+            $this->modx->logs,
+            static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_ERROR
+                && str_contains((string)($l['message'] ?? ''), 'compile error')
+        ));
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('{ignore}', (string)$errors[0]['message']);
     }
 
     public function testBangPrefixedModifierNamesWarnOncePerName(): void
