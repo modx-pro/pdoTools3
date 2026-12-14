@@ -27,7 +27,11 @@ if (empty($tplPages)) {
     $tplPages = '@INLINE [[%pdopage_page]] [[+page]]';
 }
 if (empty($tplSearch)) {
-    $tplSearch = '@INLINE «[[+mse2_query]]»';
+    // #76: default to the canonical 'query' placeholder this snippet
+    // passes below; the previous 'mse2_query' name only resolved via
+    // a global placeholder of that name (mSearch2 by default), never
+    // from the value this snippet itself passes.
+    $tplSearch = '@INLINE «[[+query]]»';
 }
 if (empty($minQuery)) {
     $minQuery = 3;
@@ -62,17 +66,36 @@ if (empty($pagetitle)) {
 
 // Add search request if exists
 if (!empty($_GET[$queryVarKey]) && strlen($_GET[$queryVarKey]) >= $minQuery && !empty($tplSearch)) {
+    $queryValue = $modx->stripTags($_GET[$queryVarKey]);
+    // #76: pass the query under its configured key plus the canonical
+    // 'query' and the legacy 'mse2_query' names (duplicates collapse
+    // in the array), so custom templates written against any of the
+    // three spellings render without relying on a global placeholder
+    // set by another package.
     $pagetitle .= ' ' . $pdoTools->getChunk($tplSearch, [
-            $queryVarKey => $modx->stripTags($_GET[$queryVarKey]),
+            $queryVarKey => $queryValue,
+            'query' => $queryValue,
+            'mse2_query' => $queryValue,
         ]);
 }
 $title[] = $pagetitle;
 
 // Add pagination if exists
 if (!empty($_GET[$pageVarKey]) && !empty($tplPages)) {
+    // #76: pass the page number under the configured key as well as
+    // the historical hardcoded 'page' (duplicates collapse), so both
+    // the default template and custom [[+page]] templates keep
+    // working at any &pageVarKey, and templates using the configured
+    // key name work too.
+    $pageNumber = (int)$_GET[$pageVarKey];
     $pagesProps = [
-        'page' => (int)$_GET[$pageVarKey],
+        'page' => $pageNumber,
     ];
+    // 'pageCount' is excluded: it is owned by the pass-through below
+    // (#51) and must stay absent when no global placeholder exists.
+    if ($pageVarKey !== 'page' && $pageVarKey !== 'pageCount') {
+        $pagesProps[$pageVarKey] = $pageNumber;
+    }
     // #51: pass an already-set pageCount placeholder through for custom
     // templates (e.g. pdoPage with its default pageCountVar and empty
     // plPrefix already ran earlier in this request). Absent stays
@@ -114,9 +137,16 @@ if (!empty($crumbs)) {
 }
 
 if (!empty($registerJs)) {
+    $jsTpl = $pdoTools->getChunk($tplPages);
+    // #76: the JS updater only knows {page}/{pageCount}; map the
+    // configured key onto {page} so a custom tplPages using
+    // [[+<pageVarKey>]] also works in ajax title updates.
+    if ($pageVarKey !== 'page' && $pageVarKey !== 'pageCount') {
+        $jsTpl = str_replace('[[+' . $pageVarKey . ']]', '{page}', $jsTpl);
+    }
     $config = [
         'separator' => $outputSeparator,
-        'tpl' => str_replace(['[[+', ']]'], ['{', '}'], $pdoTools->getChunk($tplPages)),
+        'tpl' => str_replace(['[[+', ']]'], ['{', '}'], $jsTpl),
     ];
     /** @noinspection Annotator */
     $modx->regClientStartupScript('<script>pdoTitle = ' . json_encode($config) . ';</script>',
