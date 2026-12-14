@@ -91,6 +91,18 @@ class FastFieldTest extends TestCase
         $this->assertSame('0', $parser->processTag(['[[', '#5.longtitle', ']]']));
     }
 
+    public function testNestedFalsyArrayLeafRendersAsValue(): void
+    {
+        // #91 (Codecov follow-up): nested falsy leaves of an array field
+        // go through the same branch: false leaf renders empty, 0 renders 0.
+        $parser = $this->parserForFields([
+            'arrfield' => ['sub' => false, 'zero' => 0],
+        ]);
+
+        $this->assertSame('', $parser->processTag(['[[', '#5.arrfield.sub', ']]']));
+        $this->assertSame(0, $parser->processTag(['[[', '#5.arrfield.zero', ']]']));
+    }
+
     public function testAbsentFieldFallsThroughToTvValue(): void
     {
         $parser = $this->parserForFields([], ['zero91' => '0', 'mark91' => 'MARK91']);
