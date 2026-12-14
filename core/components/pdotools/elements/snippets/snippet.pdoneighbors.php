@@ -272,22 +272,28 @@ foreach ($output as &$row) {
     $row = implode($outputSeparator, $row);
 }
 
+// #71: toSeparatePlaceholders and toPlaceholder are independent
+// (like the data/json branches above): set both when given. In
+// chunks mode the toPlaceholder value is the same rendered output
+// the else branch used to produce (the tplWrapper render over the
+// imploded buckets, or '' when there is nothing to wrap, plus $log).
 if (!empty($toSeparatePlaceholders)) {
-    $output['log'] = $log;
-    $modx->setPlaceholders($output, $toSeparatePlaceholders);
-} else {
-    if (!empty($rows) || !empty($wrapIfEmpty)) {
-        $output = !empty($tplWrapper)
+    $placeholders = $output;
+    $placeholders['log'] = $log;
+    $modx->setPlaceholders($placeholders, $toSeparatePlaceholders);
+}
+$rendered = '';
+if (empty($toSeparatePlaceholders) || !empty($toPlaceholder)) {
+    $rendered = (!empty($rows) || !empty($wrapIfEmpty))
+        ? (!empty($tplWrapper)
             ? $pdoFetch->getChunk($tplWrapper, $output, $fastMode)
-            : $pdoFetch->getChunk('', $output);
-    } else {
-        $output = '';
-    }
-    $output .= $log;
-
-    if (!empty($toPlaceholder)) {
-        $modx->setPlaceholder($toPlaceholder, $output);
-    } else {
-        return $output;
-    }
+            : $pdoFetch->getChunk('', $output))
+        : '';
+    $rendered .= $log;
+}
+if (!empty($toPlaceholder)) {
+    $modx->setPlaceholder($toPlaceholder, $rendered);
+}
+if (empty($toSeparatePlaceholders) && empty($toPlaceholder)) {
+    return $rendered;
 }

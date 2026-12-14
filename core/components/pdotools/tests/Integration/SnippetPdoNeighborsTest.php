@@ -333,6 +333,68 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         }
     }
 
+    public function testChunksHonorsToPlaceholderAlongsideSeparatePlaceholders(): void
+    {
+        // #71: in chunks mode toPlaceholder used to be silently lost
+        // whenever toSeparatePlaceholders was also given (opposite
+        // branches). Both are now honored, like in data/json modes.
+        [$parent, $children] = $this->createNeighborsTree();
+
+        $previous = self::$modx->getPlaceholder('nbt71out');
+        $previousSepPrev = self::$modx->getPlaceholder('nbt71sepprev');
+        $previousSepNext = self::$modx->getPlaceholder('nbt71sepnext');
+        $soloCreated = [];
+        try {
+            $common = [
+                'id' => (int)$children[1]->get('id'),
+                'tplPrev' => '@INLINE [[+pagetitle]];',
+                'tplUp' => '@INLINE [[+pagetitle]];',
+                'tplNext' => '@INLINE [[+pagetitle]];',
+                'tplWrapper' => '@INLINE [[+prev]][[+up]][[+next]]',
+            ];
+
+            $this->runPdoSnippet('pdoNeighbors', $common + [
+                'toPlaceholder' => 'nbt71out',
+            ]);
+            $expected = (string)self::$modx->getPlaceholder('nbt71out');
+            $this->assertNotSame('', $expected);
+
+            $out = $this->runPdoSnippet('pdoNeighbors', $common + [
+                'toPlaceholder' => 'nbt71out',
+                'toSeparatePlaceholders' => 'nbt71sep',
+            ]);
+            $this->assertEmpty($out);
+            $this->assertSame($expected, self::$modx->getPlaceholder('nbt71out'));
+            $this->assertStringContainsString('__test_neighbor_1', (string)self::$modx->getPlaceholder('nbt71sepprev'));
+            $this->assertStringContainsString('__test_neighbor_3', (string)self::$modx->getPlaceholder('nbt71sepnext'));
+
+            // Solo resource: both placeholders are honored, prev/next
+            // buckets stay empty (never the resource itself).
+            $template = (int)self::$modx->resource->get('template');
+            $soloParent = $this->createTestResource('__test_neighbors71_solo_parent', 0, $template);
+            $soloCreated[] = $soloParent;
+            $solo = $this->createTestResource('__test_neighbor71_solo', (int)$soloParent->get('id'), $template);
+            $soloCreated[] = $solo;
+            self::$modx->cacheManager->clearCache();
+
+            $out = $this->runPdoSnippet('pdoNeighbors', array_merge($common, [
+                'id' => (int)$solo->get('id'),
+                'toPlaceholder' => 'nbt71out',
+                'toSeparatePlaceholders' => 'nbt71sep',
+            ]));
+            $this->assertEmpty($out);
+            $this->assertSame('__test_neighbors71_solo_parent;', self::$modx->getPlaceholder('nbt71out'));
+            $this->assertSame('', self::$modx->getPlaceholder('nbt71sepprev'));
+            $this->assertSame('', self::$modx->getPlaceholder('nbt71sepnext'));
+        } finally {
+            self::$modx->setPlaceholder('nbt71out', $previous);
+            self::$modx->setPlaceholder('nbt71sepprev', $previousSepPrev);
+            self::$modx->setPlaceholder('nbt71sepnext', $previousSepNext);
+            $this->removeTestResources($soloCreated);
+            $this->removeTestResources(array_merge([$parent], $children));
+        }
+    }
+
     /**
      * @return array{0: modResource, 1: array<int, modResource>}
      */
