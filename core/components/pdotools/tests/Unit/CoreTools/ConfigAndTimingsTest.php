@@ -150,6 +150,21 @@ class ConfigAndTimingsTest extends TestCase
         $this->assertSame([['id' => 1, 'pagetitle' => 'T89']], $arrayRows);
     }
 
+    public function testGetCacheOptionsHonoursExplicitCacheTime(): void
+    {
+        // #92/#179 (Codecov follow-up): the explicit cacheTime branch
+        // of getCacheOptions() casts with (int) since PHP 8.5 deprecates
+        // the (integer) spelling.
+        $method = new \ReflectionMethod(\ModxPro\PdoTools\CoreTools::class, 'getCacheOptions');
+        $method->setAccessible(true);
+
+        $withTime = $method->invoke($this->pdoTools, ['cacheTime' => '42']);
+        $this->assertSame(42, $withTime[\xPDO\xPDO::OPT_CACHE_EXPIRES]);
+
+        $withoutTime = $method->invoke($this->pdoTools, []);
+        $this->assertSame(0, $withoutTime[\xPDO\xPDO::OPT_CACHE_EXPIRES]);
+    }
+
     public function testDeprecatedAliasWarnsOncePerAlias(): void
     {
         // #49: warnDeprecatedAlias logs a WARN once per alias per
