@@ -58,7 +58,7 @@ $_lang['pdotools_prop_sortdir'] = 'Sortierrichtung: absteigend oder aufsteigend'
 $_lang['pdotools_prop_sortdirTV'] = 'Sortierrichtung der TV: aufsteigend bzw. absteigend. Leer (Snippet-Standard, As &sortdir) folgt &sortdir.';
 $_lang['pdotools_prop_toPlaceholder'] = 'Wenn hier etwas eingegeben wird, wird das Ergebnis an den hier angegebenen Platzhalter übergeben, anstatt direkt ausgegeben zu werden.';
 $_lang['pdotools_prop_toSeparatePlaceholders'] = 'Wenn hier etwas eingegeben wird, wird JEDES Ergebnis einem eigenen Platzhalter zugeordnet, der die hier eingegebene Bezeichnung hat, gefolgt von einer aufsteigenden Nummer (beginnend bei 0).';
-$_lang['pdotools_prop_totalVar'] = 'Der Schlüssel (bzw. Name) eines Platzhalters, der die Gesamtzahl der Ressourcen enthält, die ausgegeben würden, wenn der Wert der Eigenschaft "limit" nicht berücksichtigt würde.';  // getResources???
+$_lang['pdotools_prop_totalVar'] = 'Name des Platzhalters mit der Gesamtzahl passender Zeilen ohne Berücksichtigung von &limit. Er wird nur mit &setTotal=1 oder innerhalb von pdoPage gefüllt; die Rückgabemodi sql/ids überspringen die Zählung.';
 
 $_lang['pdotools_prop_tpl'] = 'Name eines Chunks, der als Ressourcen-Template dient. Wird kein Chunk angegeben, so werden die Eigenschaften der im Suchergebnis enthaltenen Ressourcen direkt ausgegeben (in Array-Notation).';
 $_lang['pdotools_prop_tplFirst'] = 'Name eines Chunks, der als Ressourcen-Template für die erste Ressource dient (siehe Eigenschaft "first").';

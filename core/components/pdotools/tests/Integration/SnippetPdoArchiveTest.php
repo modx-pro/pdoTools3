@@ -106,6 +106,54 @@ class SnippetPdoArchiveTest extends ModxTestCase
         }
     }
 
+    public function testTotalVarIsOptIn(): void
+    {
+        // #78: &totalVar only names the placeholder; it is filled
+        // only with &setTotal=1 (or inside pdoPage, which forces it),
+        // as the lexicon now states. Counting costs an extra derived
+        // COUNT query, so the opt-in default is deliberate (#48).
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_parch78_parent', 0, $template);
+        $first = $this->createResource('Parch78A', (int)$parent->get('id'), $template);
+        $second = $this->createResource('Parch78B', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+        $previousTotal = self::$modx->getPlaceholder('total78');
+
+        try {
+            $out = (string)$this->runPdoSnippet('pdoArchive', [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'totalVar' => 'total78',
+                'tpl' => '@INLINE [[+pagetitle]];',
+            ]);
+            $this->assertStringContainsString('Parch78A', $out);
+            $this->assertNull(self::$modx->getPlaceholder('total78'));
+
+            // limit=1 keeps the total (2) different from the rendered
+            // row count, pinning "unlimited total" rather than count($rows).
+            $out = (string)$this->runPdoSnippet('pdoArchive', [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'totalVar' => 'total78',
+                'setTotal' => 1,
+                'limit' => 1,
+                'tpl' => '@INLINE [[+pagetitle]];',
+            ]);
+            $this->assertSame(1, substr_count($out, ';'));
+            $this->assertSame(2, (int)self::$modx->getPlaceholder('total78'));
+        } finally {
+            if ($previousTotal === null) {
+                self::$modx->unsetPlaceholder('total78');
+            } else {
+                self::$modx->setPlaceholder('total78', $previousTotal);
+            }
+            $second->remove();
+            $first->remove();
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
     private function setTvValue(modTemplateVar $tv, modDocument $resource, string $value): void
     {
         $tvValue = self::$modx->getObject(modTemplateVarResource::class, [
