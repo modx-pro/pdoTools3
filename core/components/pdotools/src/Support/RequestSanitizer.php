@@ -52,7 +52,8 @@ class RequestSanitizer
                         self::$warnedUnknownSources[$source] = true;
                         $modx->log(
                             \MODX\Revolution\modX::LOG_LEVEL_WARN,
-                            '[pdoTools] RequestSanitizer: unknown source "' . $source
+                            '[pdoTools] RequestSanitizer: unknown source "'
+                            . str_replace(["\r", "\n"], ' ', $source)
                             . '" ignored; supported sources: get, post, cookie'
                         );
                     }

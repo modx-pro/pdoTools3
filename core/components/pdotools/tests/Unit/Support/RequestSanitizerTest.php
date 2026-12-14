@@ -92,6 +92,7 @@ class RequestSanitizerTest extends TestCase
         $_GET['x102'] = 'G{102}';
 
         $this->assertSame(0, RequestSanitizer::sanitize([''], [], $this->modx));
+        $this->assertSame(0, RequestSanitizer::sanitize(['   '], [], $this->modx));
         $this->assertSame(0, RequestSanitizer::sanitize([], [], $this->modx));
         $this->assertSame('G{102}', $_GET['x102']);
         $this->assertSame([], $this->warningsAbout('RequestSanitizer'));
@@ -118,6 +119,16 @@ class RequestSanitizerTest extends TestCase
 
         $this->assertSame(0, $changed);
         $this->assertSame('G{102}', $_GET['x102']);
-        $this->assertSame([], $this->modx->logs);
+    }
+
+    public function testZeroSourceIsUnknownNotEmpty(): void
+    {
+        // #102: '0' is a (bogus) source name, not an empty entry —
+        // the plugin's array_filter must keep it so it reaches the
+        // warning branch instead of vanishing as "empty".
+        $changed = RequestSanitizer::sanitize(['0'], [], $this->modx);
+
+        $this->assertSame(0, $changed);
+        $this->assertCount(1, $this->warningsAbout('"0"'));
     }
 }

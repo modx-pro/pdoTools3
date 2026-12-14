@@ -9,7 +9,7 @@ switch ($modx->event->name) {
         }
         $sources = array_filter(array_map('trim', explode(',',
             strtolower($modx->getOption('pdotools_sanitize_request', null, 'get'))
-        )));
+        )), static fn($source) => $source !== '');
         if (!empty($sources)) {
             $skip = array_filter(array_map('trim', explode(',',
                 $modx->getOption('pdotools_sanitize_skip_keys', null, '')
