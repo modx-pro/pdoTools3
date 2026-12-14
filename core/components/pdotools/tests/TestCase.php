@@ -38,16 +38,20 @@ abstract class TestCase extends PhpUnitTestCase
         return new modX();
     }
 
+    protected function ensureCompileDir(string $path): void
+    {
+        if (!is_dir($path) && !mkdir($path, 0777, true) && !is_dir($path)) {
+            $this->fail('Cannot create Fenom compile dir');
+        }
+    }
+
     protected function fenom(): Fenom
     {
         if ($this->fenom instanceof Fenom) {
             return $this->fenom;
         }
 
-        $compile = dirname(__DIR__) . '/tests/tmp/cache/pdotools/file';
-        if (!is_dir($compile) && !mkdir($compile, 0777, true) && !is_dir($compile)) {
-            $this->fail('Cannot create Fenom compile dir');
-        }
+        $this->ensureCompileDir(dirname(__DIR__) . '/tests/tmp/cache/pdotools/file');
 
         $this->fenom = new Fenom($this->modx, $this->pdoTools);
 

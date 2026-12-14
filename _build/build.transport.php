@@ -5,6 +5,7 @@ use MODX\Revolution\modX;
 use MODX\Revolution\Transport\modPackageBuilder;
 use MODX\Revolution\Transport\modTransportPackage;
 use MODX\Revolution\modCategory;
+use xPDO\Transport\xPDOTransport;
 
 /** @var \MODX\Revolution\modX $modx */
 
@@ -33,7 +34,7 @@ $sources = [
 unset($root);
 
 /* override with your own defines here (see build.config.sample.php) */
-require_once MODX_CORE_PATH . 'model/modx/modx.class.php';
+require_once MODX_CORE_PATH . 'vendor/autoload.php';
 require_once $sources['build'] . '/includes/functions.php';
 
 $modx = new modX();
@@ -165,7 +166,7 @@ $builder->setPackageAttributes([
     'license' => file_get_contents($sources['docs'] . 'license.txt'),
     'readme' => file_get_contents($sources['docs'] . 'readme.txt'),
     'requires' => [
-        'php' => '>=8.1.0',
+        'php' => '>=8.2.0',
         'modx' => '>=3.0.0-beta',
     ],
 ]);

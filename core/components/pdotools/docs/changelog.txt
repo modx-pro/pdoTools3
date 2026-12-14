@@ -94,6 +94,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- [Fenom] Upgraded Fenom to 3.1.1 (PHP 8.2+ required; PHPUnit 10): typed `setCompileDir()`/provider signatures, snippet-as-modifier fallback via `getModifier()` (no parent `_loadModifier(null)` TypeError on template reload), Chunk/Template providers share `ElementProvider` with stable mtimes, and `useFenomCache` now drives Fenom's native file-cache options only (the MODX compile-cache eval path is removed). `strftime()` is gone from pdoArchive dates (`formatDateTime()`, #54).
+
 - [#78] [pdoArchive] [pdoResources] [pdoUsers] The `&totalVar` lexicon (en/ru/de) promised a placeholder that was in fact only filled when `&setTotal=1` (or inside pdoPage, which forces it). `&setTotal` deliberately defaults to false (#48) and counting costs an extra derived COUNT query per call, so the behaviour is unchanged and the documentation now states the opt-in explicitly (the sql/ids return modes skip the count itself); pdoCrumbs/pdoNeighbors share the same gate under their own `pdocrumbs.total`/`pdoneighbors.total` names. A regression test pins the contract (placeholder absent without setTotal, equal to the unlimited total with it).
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.

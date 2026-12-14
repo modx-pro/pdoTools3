@@ -2,13 +2,13 @@
 
 ## Requirements
 
-pdoTools 3.x targets **MODX Revolution 3** and **PHP 8.1+**. For MODX 2 use the
+pdoTools 3.x targets **MODX Revolution 3** and **PHP 8.2+**. For MODX 2 use the
 2.x branch. Documentation: https://docs.modx.pro/components/pdotools/
 
 ## Tests
 
 Run the local equivalent of GitHub Actions (`.github/workflows/phpunit.yml`:
-PHP lint + Unit + Integration on PHP 8.1–8.4) before opening a pull request:
+PHP lint + Unit + Integration on PHP 8.2–8.5) before opening a pull request:
 
 ```bash
 cd core/components/pdotools

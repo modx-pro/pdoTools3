@@ -496,14 +496,18 @@ class CoreTools
         // (#44). setCompileDir() is idempotent for an unchanged path.
         $fenom = $this->modx->services->get('fenom');
         $pathsChanged = false;
-        // Fenom::setCompileDir() strips MODX_CORE_PATH for comparison;
-        // keep the same normalization here (an empty base is 'file').
+        // Compare stripped forms: the wrapper's no-arg getCompileDir()
+        // returns the MODX-relative path, other Fenom classes return
+        // the absolute one; normalizing both sides makes either work
+        // (an empty cacheBase becomes 'file').
         $cacheBase = trim(str_replace(MODX_CORE_PATH, '', (string)$this->config('cachePath')), '/');
         $compileDir = $cacheBase === '' ? 'file' : $cacheBase . '/file';
         $customized = method_exists($fenom, 'isCompileDirCustomized') && $fenom->isCompileDirCustomized();
-        if (!$customized
-            && (!method_exists($fenom, 'getCompileDir') || $fenom->getCompileDir() !== $compileDir)
-        ) {
+        $currentCompileDir = method_exists($fenom, 'getCompileDir') ? $fenom->getCompileDir() : null;
+        $currentStripped = $currentCompileDir !== null
+            ? trim(str_replace(MODX_CORE_PATH, '', $currentCompileDir), '/')
+            : null;
+        if (!$customized && $currentStripped !== $compileDir) {
             $fenom->setCompileDir($compileDir);
             $pathsChanged = true;
         }
@@ -1439,7 +1443,7 @@ class CoreTools
 
                     /** @var modTemplateVar $templateVar */
                     if (!$templateVar = $this->getStore($tv, 'tv')) {
-                        if ($templateVar = $this->modx->getObject('modTemplateVar', ['name' => $tv])) {
+                        if ($templateVar = $this->modx->getObject(modTemplateVar::class, ['name' => $tv])) {
                             $sourceCache = isset($prepareTypes[$templateVar->type])
                                 ? $templateVar->getSourceCache($this->modx->context->get('key'))
                                 : null;
