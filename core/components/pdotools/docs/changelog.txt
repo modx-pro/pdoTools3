@@ -92,6 +92,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#85] [CoreTools] `parseChunk()` treated a chunk whose content is exactly `'0'` as missing (`empty($chunk['content'])` is true for `'0'` in PHP) and returned a dump of the properties instead of `0` — visible e.g. in pdoSitemap/MenuBuilder row rendering with `@INLINE 0` templates. The gate now checks for a truly empty/absent content (`($chunk['content'] ?? '') === ''`), keeping the dump fallback for genuinely empty or missing chunks.
 
+- [#89] [Fetch] [CoreTools] TVs named explicitly in `&prepareTVs`/`&processTVs` are now merged into `&includeTVs` during Fetch config normalization, so preparation/processing no longer silently does nothing when `&includeTVs` was forgotten (the values were never selected into the rows). The `=1` form ("all included TVs") still needs `&includeTVs`; with an empty `&includeTVs` list `prepareRows()` now notes this in the timings log (visible via `showLog`) instead of ignoring the parameters silently.
+
 ### Changed
 
 - [Fenom] Upgraded Fenom to 3.1.1 (PHP 8.2+ required; PHPUnit 10): typed `setCompileDir()`/provider signatures, snippet-as-modifier fallback via `getModifier()` (no parent `_loadModifier(null)` TypeError on template reload), Chunk/Template providers share `ElementProvider` with stable mtimes, and `useFenomCache` now drives Fenom's native file-cache options only (the MODX compile-cache eval path is removed). `strftime()` is gone from pdoArchive dates (`formatDateTime()`, #54).

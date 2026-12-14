@@ -126,6 +126,30 @@ class ConfigAndTimingsTest extends TestCase
         $this->assertGreaterThanOrEqual(0.0, (float)$byMessage['computed84']);
     }
 
+    public function testPrepareRowsNotesIgnoredPrepareWithoutIncludeTVs(): void
+    {
+        // #89: '=1' prepare form without includeTVs is noted in the
+        // timings log (showLog channel), rows stay unchanged.
+        $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['prepareTVs' => 1]);
+
+        $rows = $tools->prepareRows([['id' => 1, 'pagetitle' => 'T89']]);
+        $this->assertSame([['id' => 1, 'pagetitle' => 'T89']], $rows);
+
+        $this->assertStringContainsString(
+            'prepareTVs/processTVs ignored: includeTVs is empty',
+            implode("\n", array_column($tools->getTime(false), 'message'))
+        );
+
+        // The array form goes through the same normalization on the
+        // direct CoreTools path instead of fataling in explode().
+        $arrayTools = new \ModxPro\PdoTools\CoreTools($this->modx, [
+            'includeTVs' => 'tvA89',
+            'prepareTVs' => ['tvA89'],
+        ]);
+        $arrayRows = $arrayTools->prepareRows([['id' => 1, 'pagetitle' => 'T89']]);
+        $this->assertSame([['id' => 1, 'pagetitle' => 'T89']], $arrayRows);
+    }
+
     public function testDeprecatedAliasWarnsOncePerAlias(): void
     {
         // #49: warnDeprecatedAlias logs a WARN once per alias per

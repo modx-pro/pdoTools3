@@ -320,7 +320,7 @@ if (!empty($users_in) && (empty($scriptProperties['sortby']) || $scriptPropertie
 // &sortbyTV and &tvFilters resurrect the same TV paths inside Fetch,
 // so they are gated here too.
 $ignoredResourceParams = [];
-foreach (['includeTVs', 'includeTVList', 'sortbyTV', 'tvFilters', 'includeContent', 'useWeblinkUrl'] as $resourceParam) {
+foreach (['includeTVs', 'includeTVList', 'sortbyTV', 'tvFilters', 'prepareTVs', 'processTVs', 'includeContent', 'useWeblinkUrl'] as $resourceParam) {
     $resourceValue = $scriptProperties[$resourceParam] ?? null;
     if (!empty($resourceValue) && !(is_string($resourceValue) && strtolower($resourceValue) === 'false')) {
         $ignoredResourceParams[] = '&' . $resourceParam;
