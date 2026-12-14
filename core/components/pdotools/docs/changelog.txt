@@ -104,6 +104,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#96] [Fenom] `setCompileDir()` rebuilt any compile path under `MODX_CORE_PATH`, so a `pdotools_cache_path` outside the core (e.g. `/var/cache/pdotools`) was silently relocated into the core tree. Absolute paths are now used as given (created recursively as needed; an unwritable absolute path surfaces Fenom's `LogicException` instead of silently relocating under the core); relative paths keep the historical under-core resolution, and the stripped form returned by no-arg `getCompileDir()` is preserved for the #44 change detection. `CoreTools::getFenom()` passes the absolute cache path to the sync likewise.
 
+- [#97] [Fenom] The `file:` provider silently substituted `MODX_CORE_PATH . 'cache/'` when the configured elements directory did not exist, so templates were read from the wrong place with nothing in the log. The fallback stays (the Fenom base provider throws on a missing directory), but it is now warned about once per missing path per process, naming both the requested directory and the fallback; `CoreTools::getFenom()` compares requested elements paths instead of re-deriving the fallback.
+
 ### Changed
 
 - [Fenom] Upgraded Fenom to 3.1.1 (PHP 8.2+ required; PHPUnit 10): typed `setCompileDir()`/provider signatures, snippet-as-modifier fallback via `getModifier()` (no parent `_loadModifier(null)` TypeError on template reload), Chunk/Template providers share `ElementProvider` with stable mtimes, and `useFenomCache` now drives Fenom's native file-cache options only (the MODX compile-cache eval path is removed). `strftime()` is gone from pdoArchive dates (`formatDateTime()`, #54).

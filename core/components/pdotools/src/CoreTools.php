@@ -526,10 +526,17 @@ class CoreTools
             $fileProvider = null;
         }
         if ($fileProvider instanceof File) {
-            $elementsPath = !file_exists($this->config('elementsPath'))
-                ? MODX_CORE_PATH . 'cache/'
-                : (string)$this->config('elementsPath');
-            if ($fileProvider->getElementsPath() !== $elementsPath) {
+            // #97: compare requested paths; the provider constructor
+            // owns the missing-dir fallback (and its one-time warning).
+            // The effective path is compared too, so a directory created
+            // or removed since the provider was built also retargets it.
+            $requestedElementsPath = (string)$this->config('elementsPath');
+            $effectiveElementsPath = is_dir($requestedElementsPath)
+                ? $requestedElementsPath
+                : MODX_CORE_PATH . 'cache/';
+            if ($fileProvider->getRequestedElementsPath() !== $requestedElementsPath
+                || $fileProvider->getElementsPath() !== $effectiveElementsPath
+            ) {
                 $fenom->addProvider('file', new File($this->modx, $this));
                 $pathsChanged = true;
             }
