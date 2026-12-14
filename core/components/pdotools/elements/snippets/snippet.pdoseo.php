@@ -50,9 +50,12 @@ $tplHead = $tplHead ?? '';
 $toPlaceholder = $toPlaceholder ?? '';
 $fastMode = $toBool($fastMode ?? null, false);
 
+$showLog = $toBool($showLog ?? null, false);
+
 $modx->services['pdotools_config'] = $scriptProperties;
 /** @var Fetch $pdoFetch */
 $pdoFetch = $modx->services->get(Fetch::class);
+$pdoFetch->addTime('pdoTools loaded');
 
 /** @var array<string, string> $seo */
 $seo = [
@@ -66,6 +69,7 @@ $seo = [
     'seoLocale' => '',
     'seoSiteName' => (string)$modx->getOption('site_name', null, ''),
     'seoTwitterSite' => (string)$twitterSite,
+    'seoTwitterCard' => (string)$twitterCard,
     'seoPublishedTime' => '',
     'seoModifiedTime' => '',
     'jsonLd' => '',
@@ -109,7 +113,7 @@ $escape = static function ($text) {
 // restore it afterwards (the rest renders as usual, both syntaxes).
 $renderTemplate = static function ($template, array $placeholders) use ($pdoFetch, $fastMode) {
     $template = (string)$template;
-    $sentinel = "\u{E000}pdoseoLB\u{E001}";
+    $sentinel = "\u{E000}pdoseoLBRACE\u{E001}";
     $guarded = preg_match('/^(\s*(?:@[A-Z]+\s*)?)(\{")/', $template, $matches) === 1
         && strpos($template, '{$') !== false;
     if ($guarded) {
@@ -124,12 +128,14 @@ $renderTemplate = static function ($template, array $placeholders) use ($pdoFetc
 if ($usePdoTitle) {
     $rawTitle = (string)$pdoFetch->runSnippet('!pdoTitle', [
         'id' => $resource->get('id'),
+        'titleField' => $titleField,
         'pageVarKey' => $pageVarKey,
         'queryVarKey' => $queryKey,
     ]);
 } else {
     $rawTitle = $renderTemplate($titleTpl, array_merge($resource->toArray(), [
         'site_name' => $seo['seoSiteName'],
+        'title' => $fieldValue($titleField),
     ]));
     if ($stripTags) {
         $rawTitle = $cleanText($rawTitle);
@@ -164,19 +170,23 @@ if ($descriptionMaxLength > 0 && mb_strlen($rawDescription, $charset) > $descrip
 
 // -- image (absolute URL) --
 $rawImage = $fieldValue($imageField);
-if ($rawImage === '') {
+if (trim($rawImage) === '') {
     $rawImage = (string)$imageDefault;
 }
 $seoImage = '';
 if (trim($rawImage) !== '') {
     $image = trim($rawImage);
-    if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $image) || strpos($image, '//') === 0) {
+    if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $image)) {
         $seoImage = $image;
     } else {
         $siteUrl = (string)$modx->getOption('site_url', null, '');
-        if (strpos($image, '/') === 0) {
-            $siteParts = parse_url($siteUrl);
-            $seoImage = (($siteParts['scheme'] ?? 'http') . '://' . ($siteParts['host'] ?? '')) . $image;
+        $siteParts = parse_url($siteUrl);
+        $siteScheme = $siteParts['scheme'] ?? 'http';
+        if (strpos($image, '//') === 0) {
+            $seoImage = $siteScheme . ':' . $image;
+        } elseif (strpos($image, '/') === 0) {
+            $siteHost = ($siteParts['host'] ?? '') . (isset($siteParts['port']) ? ':' . $siteParts['port'] : '');
+            $seoImage = ($siteScheme . '://' . $siteHost) . $image;
         } else {
             $seoImage = rtrim($siteUrl, '/') . '/' . $image;
         }
@@ -206,16 +216,16 @@ if (!empty($_GET[$queryKey]) && $noindexSearch) {
 }
 
 // -- dates (ISO 8601) and locale --
-$seoPublishedTime = '';
-$publishedon = trim((string)($resource->get('publishedon') ?? ''));
-if ($publishedon !== '' && strpos($publishedon, '0000-00-00') !== 0) {
-    $seoPublishedTime = $pdoFetch->formatDateTime('c', $publishedon);
-}
-$seoModifiedTime = '';
-$editedon = trim((string)($resource->get('editedon') ?? ''));
-if ($editedon !== '' && strpos($editedon, '0000-00-00') !== 0) {
-    $seoModifiedTime = $pdoFetch->formatDateTime('c', $editedon);
-}
+$isoDate = static function ($value) use ($pdoFetch) {
+    $value = trim((string)($value ?? ''));
+    if ($value === '' || strpos($value, '0000-00-00') === 0) {
+        return '';
+    }
+
+    return $pdoFetch->formatDateTime('c', $value);
+};
+$seoPublishedTime = $isoDate($resource->get('publishedon'));
+$seoModifiedTime = $isoDate($resource->get('editedon'));
 $culture = trim((string)($resource->get('culture') ?? ''));
 if ($culture === '') {
     $context = $contextKey !== '' ? $modx->getContext($contextKey) : null;
@@ -228,7 +238,12 @@ $seoLocale = '';
 if ($culture !== '') {
     $culture = str_replace('-', '_', strtolower($culture));
     if (strpos($culture, '_') !== false) {
-        [$langPart, $regionPart] = explode('_', $culture, 2);
+        $cultureParts = explode('_', $culture);
+        $langPart = $cultureParts[0];
+        // Drop a script subtag (zh_Hans_CN -> zh_CN).
+        $regionPart = (count($cultureParts) > 2 && strlen($cultureParts[1]) === 4)
+            ? $cultureParts[2]
+            : $cultureParts[1];
         $seoLocale = $langPart . '_' . strtoupper($regionPart);
     } else {
         $locales = [
@@ -255,7 +270,11 @@ $seo['seoModifiedTime'] = $seoModifiedTime;
 // -- JSON-LD: WebPage + BreadcrumbList over the parent chain --
 if ($jsonLdEnabled) {
     if ($tplJsonLd !== '') {
-        $seo['jsonLd'] = $renderTemplate($tplJsonLd, $seo);
+        // Custom JSON-LD templates get raw (unescaped) title/description.
+        $jsonLdProps = $seo;
+        $jsonLdProps['seoTitle'] = $rawTitle;
+        $jsonLdProps['seoDescription'] = $rawDescription;
+        $seo['jsonLd'] = $renderTemplate($tplJsonLd, $jsonLdProps);
     } else {
         $webPage = [
             '@type' => 'WebPage',
@@ -273,7 +292,11 @@ if ($jsonLdEnabled) {
             $webPage['dateModified'] = $seoModifiedTime;
         }
 
-        $parentIds = array_filter(array_map('intval', (array)$modx->getParentIds($resource->get('id'))));
+        $parentIds = array_filter(array_map('intval', (array)$modx->getParentIds(
+            $resource->get('id'),
+            10,
+            $contextKey !== '' ? ['context' => $contextKey] : []
+        )));
         $crumbIds = array_reverse($parentIds);
         $crumbIds[] = (int)$resource->get('id');
         $items = [];

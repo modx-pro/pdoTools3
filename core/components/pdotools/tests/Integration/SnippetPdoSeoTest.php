@@ -16,7 +16,7 @@ class SnippetPdoSeoTest extends ModxTestCase
     /** @var string[] */
     private array $placeholderKeys = [
         'seoTitle', 'seoDescription', 'seoImage', 'seoCanonical', 'seoRobots',
-        'seoUrl', 'seoType', 'seoLocale', 'seoSiteName', 'seoTwitterSite',
+        'seoUrl', 'seoType', 'seoLocale', 'seoSiteName', 'seoTwitterSite', 'seoTwitterCard',
         'seoPublishedTime', 'seoModifiedTime', 'jsonLd', 'seoHeadBlock',
     ];
 
@@ -86,6 +86,7 @@ class SnippetPdoSeoTest extends ModxTestCase
             $this->assertSame((string)self::$modx->getPlaceholder('seoUrl'), (string)self::$modx->getPlaceholder('seoCanonical'));
             $this->assertSame('index,follow', self::$modx->getPlaceholder('seoRobots'));
             $this->assertSame('website', self::$modx->getPlaceholder('seoType'));
+            $this->assertSame('summary_large_image', self::$modx->getPlaceholder('seoTwitterCard'));
 
             $decoded = json_decode((string)self::$modx->getPlaceholder('jsonLd'), true);
             $this->assertIsArray($decoded);
@@ -129,6 +130,24 @@ class SnippetPdoSeoTest extends ModxTestCase
             ]);
             $this->assertStringContainsString('<title>SeoChild145 — ', (string)$out);
             $this->assertStringContainsString((string)self::$modx->getOption('site_name', null, ''), (string)$out);
+
+            // titleField is live in both paths: [[+title]] in the
+            // manual template, and forwarded to pdoTitle when delegating.
+            $out = $this->runPdoSnippet('pdoSeo', [
+                'id' => $tree['child']->get('id'),
+                'usePdoTitle' => 0,
+                'titleField' => 'longtitle',
+                'titleTpl' => '@INLINE [[+title]]',
+            ]);
+            $this->assertSame('SeoChild145 Long Title', self::$modx->getPlaceholder('seoTitle'));
+
+            self::$modx->resource = $tree['child'];
+            $this->runPdoSnippet('pdoSeo', [
+                'id' => $tree['child']->get('id'),
+                'titleField' => 'pagetitle',
+            ]);
+            $this->assertStringContainsString('SeoChild145', (string)self::$modx->getPlaceholder('seoTitle'));
+            $this->assertStringNotContainsString('Long Title', (string)self::$modx->getPlaceholder('seoTitle'));
 
             $out = $this->runPdoSnippet('pdoSeo', [
                 'id' => $tree['child']->get('id'),
