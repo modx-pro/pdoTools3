@@ -15,10 +15,6 @@ if (!isset($default)) {
 if (!isset($output)) {
     $output = '';
 }
-$class = $modx->getOption('class', $scriptProperties, modResource::class, true);
-$alias = $modx->getAlias($class);
-$isResource = $class === modResource::class || in_array($class, $modx->getDescendants(modResource::class));
-
 if (empty($field)) {
     $field = 'pagetitle';
 }
@@ -36,6 +32,49 @@ if (!empty($options) && is_string($options)) {
         $field = $options;
     }
 }
+
+// #75: canonicalize the class name once (same idiom as pdoUsers,
+// #47), so legacy short names ('modResource', as in 2.x),
+// differently cased spellings and leading-slash FQCNs pass the
+// strict resource check below instead of silently disabling the
+// parent climb and the TV branches. Placed after &options
+// extraction (like the $ultimate normalization below) so a class
+// passed via options JSON is canonicalized too.
+$class = trim((string)$modx->getOption('class', $scriptProperties, modResource::class, true));
+$class = ltrim($class, '\\');
+if (strpos($class, '\\') === false && class_exists('MODX\\Revolution\\' . $class)) {
+    $class = 'MODX\\Revolution\\' . $class;
+}
+if (class_exists($class)) {
+    // Canonicalize case: xPDO class maps are case-sensitive.
+    $class = (new \ReflectionClass($class))->getName();
+}
+$alias = $modx->getAlias($class);
+$descendants = $modx->getDescendants(modResource::class);
+$isResource = $class === modResource::class || in_array($class, $descendants, true);
+if (!$isResource && strpos($class, '\\') === false && $class !== '') {
+    // Short name that did not resolve to a core class above (a
+    // custom descendant outside the core, or a differently cased
+    // name of a class that is not loaded yet): compare it against
+    // the last segment of modResource and each descendant, like
+    // the 2.x check did.
+    $shortName = strtolower($class);
+    foreach (array_merge([modResource::class], $descendants) as $candidate) {
+        $pos = strrpos($candidate, '\\');
+        $lastSegment = $pos === false ? $candidate : substr($candidate, $pos + 1);
+        if (strtolower($lastSegment) === $shortName) {
+            $isResource = true;
+            break;
+        }
+    }
+}
+
+// Keep the Fetch config in sync with the canonicalized name: the
+// raw caller spelling (surrounding whitespace, short name) would
+// otherwise reach xPDO class loading inside Fetch and log
+// "Could not load class" errors (#75 review).
+$scriptProperties['class'] = $class;
+
 if (empty($id)) {
     if (!empty($modx->resource)) {
         $id = $modx->resource->id;

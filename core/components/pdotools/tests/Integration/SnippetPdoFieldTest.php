@@ -184,6 +184,117 @@ class SnippetPdoFieldTest extends ModxTestCase
         }
     }
 
+    public function testShortClassNameResolvesAsResource(): void
+    {
+        // #75: the legacy short class name ('modResource', as in 2.x)
+        // must pass the strict resource check, otherwise the parent
+        // climb (top/ultimate) and both TV branches are silently
+        // disabled. A leading-slash FQCN and a short descendant name
+        // ('modDocument') resolve the same way; a non-resource class
+        // stays rejected.
+        $tv = self::$modx->getObject(modTemplateVar::class, ['name' => 'Port75IntMarker']);
+        if (!$tv) {
+            $tv = self::$modx->newObject(modTemplateVar::class);
+            $tv->set('name', 'Port75IntMarker');
+            $tv->set('caption', 'Port75IntMarker');
+            $tv->set('type', 'textfield');
+            $tv->save();
+        }
+        $template = (int)self::$modx->resource->get('template');
+        $created = [];
+        $tvValue = null;
+
+        try {
+            $parent = $this->createResource('__test_pfield75_parent', 0, $template);
+            $created[] = $parent;
+            $child = $this->createResource('__test_pfield75_child', (int)$parent->get('id'), $template);
+            $created[] = $child;
+            $tvValue = self::$modx->getObject(modTemplateVarResource::class, [
+                'tmplvarid' => $tv->get('id'),
+                'contentid' => $child->get('id'),
+            ]);
+            if (!$tvValue) {
+                $tvValue = self::$modx->newObject(modTemplateVarResource::class);
+                $tvValue->set('tmplvarid', $tv->get('id'));
+                $tvValue->set('contentid', $child->get('id'));
+            }
+            $tvValue->set('value', 'INT75_OK');
+            $tvValue->save();
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $child->get('id'),
+                'field' => 'Port75IntMarker',
+                'class' => 'modResource',
+            ]);
+            $this->assertSame('INT75_OK', $out);
+
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $child->get('id'),
+                'field' => 'pagetitle',
+                'class' => 'modResource',
+                'top' => 1,
+            ]);
+            $this->assertSame('__test_pfield75_parent', $out);
+
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $child->get('id'),
+                'field' => 'Port75IntMarker',
+                'class' => 'modDocument',
+            ]);
+            $this->assertSame('INT75_OK', $out);
+
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $child->get('id'),
+                'field' => 'Port75IntMarker',
+                'class' => '\\MODX\\Revolution\\modResource',
+            ]);
+            $this->assertSame('INT75_OK', $out);
+
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $child->get('id'),
+                'field' => 'Port75IntMarker',
+                'class' => 'modUser',
+            ]);
+            $this->assertSame('', $out);
+
+            // Differently cased and whitespace-padded spellings
+            // canonicalize the same way (#75 review).
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $child->get('id'),
+                'field' => 'Port75IntMarker',
+                'class' => 'modresource',
+            ]);
+            $this->assertSame('INT75_OK', $out);
+
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $child->get('id'),
+                'field' => 'Port75IntMarker',
+                'class' => '  modResource  ',
+            ]);
+            $this->assertSame('INT75_OK', $out);
+
+            // An unknown class name stays unresolvable and is not
+            // promoted to a resource.
+            $out = $this->runPdoSnippet('pdoField', [
+                'id' => $child->get('id'),
+                'field' => 'Port75IntMarker',
+                'class' => 'NoSuchClass75',
+            ]);
+            $this->assertSame('', $out);
+        } finally {
+            if ($tvValue) {
+                $tvValue->remove();
+            }
+            foreach (array_reverse($created) as $resource) {
+                $resource->remove();
+            }
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+        }
+    }
+
     private function createResource(string $pagetitle, int $parent, int $template): modDocument
     {
         $resource = self::$modx->newObject(modDocument::class);
