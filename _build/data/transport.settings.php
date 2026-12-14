@@ -62,8 +62,8 @@ $tmp = [
         'value' => true,
     ],
     // #95: settings read via getOption() with code defaults but never
-    // registered (same pass as the #82 class overrides). Values mirror
-    // the code defaults in CoreTools/Fetch exactly.
+    // registered (same registration style as the #82 class overrides
+    // below). Values mirror the code defaults in CoreTools/Fetch exactly.
     'cache_path' => [
         'xtype' => 'textfield',
         'value' => '{core_path}cache/pdotools',
