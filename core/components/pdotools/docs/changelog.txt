@@ -66,6 +66,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#63] [Fetch] JSON-list `&sortby` forms are handled explicitly instead of silently or fatally: a list of field names (`["username","id"]`, as JSON string or typed array) now sorts by those fields with the direction from `&sortdir` (previously `ORDER BY 0, 1` constants with no order change and no log); the array-of-objects form (`[{"id":"ASC"}]`) is rejected per element with a warning instead of a `TypeError` at `strtoupper()`; malformed JSON no longer falls through as null but is treated as a single field name (then the usual missing-field PK fallback applies). List elements may carry an embedded trailing direction (`"id DESC"`), which wins over `&sortdir` without being applied twice; an empty JSON list (`[]`) falls back to PK sorting like an empty sortby, and an empty `&sortdir` stays empty (no direction appended). A comma-carrying list element keeps its per-part directions (nothing appended after the whole column when the last part already carries one).
 
+- [#65] [pdoUsers] `&toPlaceholder` (and `&toSeparatePlaceholders`) are now honored in `&return=data` mode: the placeholders are set before the array is returned, instead of the data branch returning early and silently skipping them. Programmatic callers still receive the array directly.
+
 ### Changed
 
 - [pdoFetch] Extra MiniShop3 categories are now matched with `EXISTS` / `NOT EXISTS` instead of loading every `product_id` into PHP. The handling applies to product classes only; for other resource classes the previous `msCategoryMember` lookup no longer runs.
