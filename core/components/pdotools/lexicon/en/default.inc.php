@@ -12,6 +12,14 @@ $_lang['area_pdotools_main'] = 'Main';
 
 $_lang['setting_pdotools_elements_path'] = 'Path to elements';
 $_lang['setting_pdotools_elements_path_desc'] = 'Directory with file elements to load via @FILE binding.';
+$_lang['setting_pdotools_cache_path'] = 'Cache path';
+$_lang['setting_pdotools_cache_path_desc'] = 'Directory for the pdoTools cache (compiled templates, exact cache). Placeholder {core_path} is expanded.';
+$_lang['setting_pdotools_fenom_syntax'] = 'Fenom syntax pattern';
+$_lang['setting_pdotools_fenom_syntax_desc'] = 'PCRE pattern delimiting Fenom syntax in templates. Leave the default unless you know what you are doing.';
+$_lang['setting_pdotools_file_chunk_extensions'] = 'File chunk extensions';
+$_lang['setting_pdotools_file_chunk_extensions_desc'] = 'Comma separated list of file extensions recognized as file chunks for @FILE bindings.';
+$_lang['setting_pdotools_remove_user_sensitive_data'] = 'Remove sensitive user data';
+$_lang['setting_pdotools_remove_user_sensitive_data_desc'] = 'Strip password/session fields from user rows and reject queries selecting them.';
 $_lang['setting_pdotools_fenom_default'] = 'Use Fenom for chunks';
 $_lang['setting_pdotools_fenom_default_desc'] = 'pdoTools snippets will use the templating engine Fenom for chunk processing.';
 $_lang['setting_pdotools_fenom_parser'] = 'Use Fenom for pages';

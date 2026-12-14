@@ -12,6 +12,14 @@ $_lang['area_pdotools_main'] = 'Основные';
 
 $_lang['setting_pdotools_elements_path'] = 'Путь к элементам';
 $_lang['setting_pdotools_elements_path_desc'] = 'Директория, в которой хранятся файлы элементов для загрузки через @FILE.';
+$_lang['setting_pdotools_cache_path'] = 'Путь к кэшу';
+$_lang['setting_pdotools_cache_path_desc'] = 'Директория кэша pdoTools (скомпилированные шаблоны, точный кэш). Плейсхолдер {core_path} разворачивается.';
+$_lang['setting_pdotools_fenom_syntax'] = 'Паттерн синтаксиса Fenom';
+$_lang['setting_pdotools_fenom_syntax_desc'] = 'PCRE-паттерн, ограничивающий синтаксис Fenom в шаблонах. Оставьте значение по умолчанию, если не уверены.';
+$_lang['setting_pdotools_file_chunk_extensions'] = 'Расширения файловых чанков';
+$_lang['setting_pdotools_file_chunk_extensions_desc'] = 'Список расширений файлов через запятую, распознаваемых как файловые чанки для @FILE-биндингов.';
+$_lang['setting_pdotools_remove_user_sensitive_data'] = 'Удалять чувствительные данные пользователей';
+$_lang['setting_pdotools_remove_user_sensitive_data_desc'] = 'Срезать поля паролей и сессий из строк пользователей и отклонять запросы с их выборкой.';
 $_lang['setting_pdotools_fenom_default'] = 'Использовать Fenom в чанках';
 $_lang['setting_pdotools_fenom_default_desc'] = 'Сниппеты pdoTools будут использовать шаблонизатор Fenom для обработки чанков.';
 $_lang['setting_pdotools_fenom_parser'] = 'Использовать Fenom на страницах';
