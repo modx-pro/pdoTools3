@@ -196,7 +196,10 @@ if ($resource) {
     foreach ($sourceRawValues as $tvName => $rawValues) {
         foreach ($rawValues as $rawValue) {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $rawValue);
-            $tvFilterGroups[] = $tvName . ':LIKE:%' . $escaped . '%';
+            // Fetch::addTVFilters understands symbolic operators only:
+            // '==' maps to LIKE, so the explicit %...% gives the
+            // substring superset the PHP recount then matches exactly.
+            $tvFilterGroups[] = $tvName . '==%' . $escaped . '%';
         }
     }
     if (!empty($tvFilterGroups)) {
