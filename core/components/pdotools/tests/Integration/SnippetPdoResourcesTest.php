@@ -123,6 +123,80 @@ class SnippetPdoResourcesTest extends ModxTestCase
         }
     }
 
+    public function testToPlaceholderHonoredInDataMode(): void
+    {
+        // #160: &return=data must set &toPlaceholder (and separate
+        // placeholders) before returning the array for programmatic
+        // callers, like pdoUsers (#65) already does.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pres160_parent', 0, $template);
+        $childA = $this->createResource('Res160Alpha', (int)$parent->get('id'), $template);
+        $childB = $this->createResource('Res160Beta', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+
+        $previous = self::$modx->getPlaceholder('resData160');
+        $previousSeparate = self::$modx->getPlaceholder('sep1600pagetitle');
+        try {
+            $base = [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'return' => 'data',
+                'sortby' => 'pagetitle',
+                'sortdir' => 'ASC',
+            ];
+
+            $out = $this->runPdoSnippet('pdoResources', $base + ['toPlaceholder' => 'resData160']);
+            $this->assertIsArray($out);
+            $stored = self::$modx->getPlaceholder('resData160');
+            $this->assertIsArray($stored);
+            $this->assertSame($out, $stored);
+            $this->assertSame(['Res160Alpha', 'Res160Beta'], array_column($stored, 'pagetitle'));
+
+            // The placeholder receives the post-#80 rows: with
+            // includeContent off, content is absent there too.
+            $out = $this->runPdoSnippet('pdoResources', $base + [
+                'includeContent' => 0,
+                'toPlaceholder' => 'resData160',
+            ]);
+            $this->assertIsArray($out);
+            $stored = self::$modx->getPlaceholder('resData160');
+            $this->assertIsArray($stored);
+            $this->assertArrayNotHasKey('content', $stored[0]);
+
+            // Both placeholder parameters in a single data call: the
+            // separate placeholders are flattened by setPlaceholders
+            // into <prefix><index><field> keys (sep1600pagetitle).
+            $out = $this->runPdoSnippet('pdoResources', $base + [
+                'toPlaceholder' => 'resData160',
+                'toSeparatePlaceholders' => 'sep160',
+            ]);
+            $this->assertIsArray($out);
+            $this->assertSame('Res160Alpha', self::$modx->getPlaceholder('sep1600pagetitle'));
+            $stored = self::$modx->getPlaceholder('resData160');
+            $this->assertIsArray($stored);
+            $this->assertSame(['Res160Alpha', 'Res160Beta'], array_column($stored, 'pagetitle'));
+
+            // Empty result in data mode still sets the placeholder.
+            $out = $this->runPdoSnippet('pdoResources', array_merge($base, [
+                'parents' => 999999999,
+                'toPlaceholder' => 'resData160',
+            ]));
+            $this->assertSame([], $out);
+            $this->assertSame([], self::$modx->getPlaceholder('resData160'));
+
+            // Direct return still works without toPlaceholder.
+            $out = $this->runPdoSnippet('pdoResources', $base);
+            $this->assertIsArray($out);
+        } finally {
+            $childA->remove();
+            $childB->remove();
+            $parent->remove();
+            self::$modx->setPlaceholder('resData160', $previous);
+            self::$modx->setPlaceholder('sep1600pagetitle', $previousSeparate);
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
     private function createResource(string $pagetitle, int $parent, int $template): modDocument
     {
         $resource = self::$modx->newObject(modDocument::class);

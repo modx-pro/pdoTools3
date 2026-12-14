@@ -53,6 +53,15 @@ if (!empty($returnIds)) {
     if (is_array($output)) {
         $output = array_map([$pdoFetch, 'hideContentUnlessIncluded'], $output);
     }
+    // #160: honor toPlaceholder/toSeparatePlaceholders in data mode
+    // too (pattern from #65 in pdoUsers), then return the array for
+    // programmatic callers.
+    if (!empty($toSeparatePlaceholders)) {
+        $modx->setPlaceholders($output, $toSeparatePlaceholders);
+    }
+    if (!empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $output);
+    }
 
     return $output;
 } elseif (!empty($toSeparatePlaceholders)) {
