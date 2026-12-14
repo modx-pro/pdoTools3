@@ -136,6 +136,72 @@ class NestedChunkPrefixTest extends TestCase
         $this->assertStringContainsString('<!--pdotools_x', $output);
     }
 
+    public function testParseChunkFileWithZeroContent(): void
+    {
+        // #99: a @FILE element whose whole content is '0' must load
+        // (file_get_contents result was checked as a boolean).
+        $dir = sys_get_temp_dir() . '/pdotools99-' . uniqid('', true);
+        mkdir($dir, 0777, true);
+        file_put_contents($dir . '/zero99.tpl', '0');
+        file_put_contents($dir . '/zero99.php', '0');
+        file_put_contents($dir . '/empty99.tpl', '');
+
+        try {
+            $modx = new class extends \MODX\Revolution\modX {
+                public function newObject($class, $fields = [])
+                {
+                    // Stub elements have no set(): name is a public property.
+                    // The snippet flavour extends stub modScript: the @FILE
+                    // branch writes _scriptName via getScriptName() there.
+                    $object = $class === 'modSnippet'
+                        ? new class extends \MODX\Revolution\modScript {
+                            /** @var string */
+                            public $_scriptName = '';
+
+                            public function getScriptName()
+                            {
+                                return '';
+                            }
+                        }
+                        : new \MODX\Revolution\modChunk();
+                    $object->name = (string)($fields['name'] ?? '');
+
+                    return $object;
+                }
+            };
+            // Same pdotools_fenom_default pin as in toolsForChunk().
+            $modx->config['pdotools_fenom_default'] = false;
+            $tools = new CoreTools($modx, [
+                'useFenom' => false,
+                'elementsPath' => $dir . '/',
+            ]);
+
+            $this->assertSame('0', $tools->parseChunk('@FILE zero99.tpl', ['x' => 1]));
+            $this->assertSame('0', $tools->parseChunk('@FILE zero99.tpl'));
+            $this->assertSame('0', $tools->getChunk('@FILE zero99.tpl', ['x' => 1]));
+            // Empty file: element loads with empty content; parseChunk's
+            // dump branch (gate from #85) still applies, getChunk does not dump.
+            $this->assertSame('', $tools->getChunk('@FILE empty99.tpl', ['x' => 1]));
+            $this->assertStringContainsString(
+                '&#91;x&#93;',
+                $tools->parseChunk('@FILE empty99.tpl', ['x' => 1])
+            );
+
+            // The @FILE branch is shared by element types: a '0' snippet
+            // file loads too (via reflection, runSnippet needs a real
+            // modSnippet the stubs do not provide).
+            $loadElement = new \ReflectionMethod(CoreTools::class, '_loadElement');
+            // Snippet files must carry the .php extension (allowlist).
+            $snippetData = $loadElement->invoke($tools, '@FILE zero99.php', 'modSnippet', []);
+            $this->assertSame('0', $snippetData['content']);
+        } finally {
+            @unlink($dir . '/zero99.tpl');
+            @unlink($dir . '/zero99.php');
+            @unlink($dir . '/empty99.tpl');
+            @rmdir($dir);
+        }
+    }
+
     public function testMissingPropertyIsTreatedAsEmpty(): void
     {
         $tools = $this->toolsForChunk(

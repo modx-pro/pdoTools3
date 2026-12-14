@@ -1240,7 +1240,9 @@ class CoreTools
                     return false;
                 }
                 $sourceFile = $path;
-                if ($content = file_get_contents($path)) {
+                // #99: '0' (and '') are valid file contents that PHP
+                // treats as falsy; only a failed read (false) is missing.
+                if (($content = file_get_contents($path)) !== false) {
                     $element = $this->modx->newObject($type, ['name' => $cache_name]);
                     $element->setContent($content);
                     $element->setProperties($properties);
