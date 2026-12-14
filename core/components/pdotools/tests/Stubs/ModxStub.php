@@ -415,6 +415,13 @@ namespace MODX\Revolution {
             {
                 return $this->_processingUncacheable;
             }
+
+            public function realname($unfiltered)
+            {
+                $filtered = explode(':', (string)$unfiltered)[0];
+
+                return explode('@', $filtered)[0];
+            }
         }
     }
 

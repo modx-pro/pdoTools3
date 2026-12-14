@@ -175,24 +175,30 @@ class Parser extends modParser
                                 if ($tmp[1] === 'content') {
                                     $output = $resource->getContent();
                                 } // Resource field
-                                elseif ($field = $resource->get($tmp[1])) {
+                                // #91: fetch first, then branch on !== null:
+                                // 0/'0'/''/false are legitimate values and
+                                // must not fall through to the TV branch.
+                                // false is normalized to '' below: the parent
+                                // parser treats a false return as "not
+                                // processed" and would leave the literal tag.
+                                elseif (($field = $resource->get($tmp[1])) !== null) {
                                     if (is_array($field) && $length > 2) {
                                         $tmp2 = array_slice($tmp, 2);
                                         $count = count($tmp2);
                                         foreach ($tmp2 as $k => $v) {
                                             if (isset($field[$v])) {
                                                 if ($k === ($count - 1)) {
-                                                    $output = $field[$v];
+                                                    $output = $field[$v] === false ? '' : $field[$v];
                                                 } else {
                                                     $field = $field[$v];
                                                 }
                                             }
                                         }
                                     } else {
-                                        $output = $field;
+                                        $output = $field === false ? '' : $field;
                                     }
                                 } // Template variable
-                                elseif ($field === null) {
+                                else {
                                     unset($tmp[0]);
                                     $tmp = preg_replace('/^tv\./', '', implode('.', $tmp));
                                     $output = $resource->getTVValue($tmp);

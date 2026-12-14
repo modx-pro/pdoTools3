@@ -94,6 +94,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#89] [Fetch] [CoreTools] TVs named explicitly in `&prepareTVs`/`&processTVs` are now merged into `&includeTVs` during Fetch config normalization, so preparation/processing no longer silently does nothing when `&includeTVs` was forgotten (the values were never selected into the rows). The `=1` form ("all included TVs") still needs `&includeTVs`; with an empty `&includeTVs` list `prepareRows()` now notes this in the timings log (visible via `showLog`) instead of ignoring the parameters silently.
 
+- [#91] [Parser] FastField tags (`[[#id.field]]`) dropped legitimate falsy field values: the resource-field branch used assignment-as-condition (`elseif ($field = $resource->get(...))`), so `0`, `'0'`, `''` and `false` fell through both the field branch and the TV branch (`$field === null`) and rendered as empty. The value is now fetched first and branched on `!== null` (with `false` rendered empty, as the parent parser treats a `false` return as unprocessed), preserving field-over-TV priority.
+
 ### Changed
 
 - [Fenom] Upgraded Fenom to 3.1.1 (PHP 8.2+ required; PHPUnit 10): typed `setCompileDir()`/provider signatures, snippet-as-modifier fallback via `getModifier()` (no parent `_loadModifier(null)` TypeError on template reload), Chunk/Template providers share `ElementProvider` with stable mtimes, and `useFenomCache` now drives Fenom's native file-cache options only (the MODX compile-cache eval path is removed). `strftime()` is gone from pdoArchive dates (`formatDateTime()`, #54).
