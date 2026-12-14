@@ -14,7 +14,7 @@ switch ($modx->event->name) {
             $skip = array_filter(array_map('trim', explode(',',
                 $modx->getOption('pdotools_sanitize_skip_keys', null, '')
             )));
-            ModxPro\PdoTools\Support\RequestSanitizer::sanitize($sources, $skip);
+            ModxPro\PdoTools\Support\RequestSanitizer::sanitize($sources, $skip, $modx);
         }
         break;
     case 'OnSiteRefresh':

@@ -12,16 +12,26 @@ namespace ModxPro\PdoTools\Support;
  */
 class RequestSanitizer
 {
+    /** @var array<string, bool> Unknown sources already warned about (#102) */
+    private static $warnedUnknownSources = [];
+
     /**
-     * @param array $sources Any of "get", "post", "cookie"
+     * @param array $sources Any of "get", "post", "cookie" (case-insensitive);
+     *                       anything else is ignored, with a one-time-per-process
+     *                       warning when $modx is given (#102)
      * @param array $skipKeys Top-level keys that are left untouched
+     * @param \MODX\Revolution\modX|null $modx Logger for unknown-source warnings
      *
      * @return int Number of changed values
      */
-    public static function sanitize(array $sources, array $skipKeys = [])
+    public static function sanitize(array $sources, array $skipKeys = [], $modx = null)
     {
         $changed = 0;
         foreach ($sources as $source) {
+            $source = strtolower(trim((string)$source));
+            if ($source === '') {
+                continue;
+            }
             switch ($source) {
                 case 'get':
                     $changed += self::sanitizeArray($_GET, $skipKeys);
@@ -31,6 +41,21 @@ class RequestSanitizer
                     break;
                 case 'cookie':
                     $changed += self::sanitizeArray($_COOKIE, $skipKeys);
+                    break;
+                default:
+                    // #102: a typo'd (or unsupported, e.g. "server")
+                    // source used to be dropped silently, so the user
+                    // believed that superglobal was cleaned while it
+                    // was not. Warn once per source per process; the
+                    // valid sources around it are still processed.
+                    if ($modx !== null && !isset(self::$warnedUnknownSources[$source])) {
+                        self::$warnedUnknownSources[$source] = true;
+                        $modx->log(
+                            \MODX\Revolution\modX::LOG_LEVEL_WARN,
+                            '[pdoTools] RequestSanitizer: unknown source "' . $source
+                            . '" ignored; supported sources: get, post, cookie'
+                        );
+                    }
                     break;
             }
         }
