@@ -45,7 +45,7 @@ $_lang['setting_pdotools_fenom_cache_desc'] = 'Если вы используе�
 $_lang['setting_pdotools_fenom_save_on_errors'] = 'Сохранять ошибки';
 $_lang['setting_pdotools_fenom_save_on_errors_desc'] = 'Включите эту опцию, чтобы сохранять ошибки компиляции Fenom в директорию "core/cache/pdotools/error" для последующей отладки.';
 $_lang['setting_pdotools_filter_path'] = 'Фильтровать путь к файлу';
-$_lang['setting_pdotools_filter_path_desc'] = 'Удаляет из пути к файловому элементу конструкцию "../".';
+$_lang['setting_pdotools_filter_path_desc'] = 'Ограничивает пути @FILE каталогом элементов. Когда включено, сегменты «..» внутри него работают; выход за его пределы отклоняется как отсутствующий файл. Чтобы грузить элементы вне каталога элементов, укажите elementsPath прямо на нужный каталог (абсолютный путь) или передайте &filterPath=0 (переданное значение побеждает эту настройку).';
 // #82: service class overrides read by bootstrap.php.
 $_lang['setting_pdotools_pdotools_class'] = 'Класс сервиса CoreTools';
 $_lang['setting_pdotools_pdotools_class_desc'] = 'Имя класса (или подкласса) сервиса CoreTools. Несуществующий или посторонний класс: используется класс по умолчанию.';

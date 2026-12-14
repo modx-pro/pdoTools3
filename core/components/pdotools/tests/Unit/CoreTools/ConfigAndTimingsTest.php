@@ -298,6 +298,51 @@ class ConfigAndTimingsTest extends TestCase
         }
     }
 
+    public function testFilterPathPerCallWinsOverSystemSetting(): void
+    {
+        // #151: setConfig() used to overwrite filterPath with the
+        // system setting unconditionally, so &filterPath=0 from a
+        // snippet was ignored. Unlike elementsPath, '0'/0/false are
+        // meaningful values here and must win over the setting.
+        $this->modx->config['pdotools_filter_path'] = '1';
+
+        foreach (['0', 0, false, 'false'] as $off) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['filterPath' => $off]);
+            $this->assertFalse($tools->config('filterPath'), 'per-call ' . var_export($off, true) . ' must win over system 1');
+        }
+
+        $this->modx->config['pdotools_filter_path'] = '0';
+
+        foreach (['1', 1, true] as $on) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['filterPath' => $on]);
+            $this->assertTrue($tools->config('filterPath'), 'per-call ' . var_export($on, true) . ' must win over system 0');
+        }
+
+        // Absent/null/'' still fall back to the system setting.
+        $this->modx->config['pdotools_filter_path'] = '1';
+        foreach ([[], ['filterPath' => null], ['filterPath' => '']] as $config) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, $config);
+            $this->assertTrue((bool)$tools->config('filterPath'), 'fallback for ' . var_export($config, true));
+        }
+        $this->modx->config['pdotools_filter_path'] = '0';
+        foreach ([[], ['filterPath' => null], ['filterPath' => '']] as $config) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, $config);
+            $this->assertFalse((bool)$tools->config('filterPath'), 'fallback for ' . var_export($config, true));
+        }
+
+        // Unrecognized values fall back too — never fail open.
+        $this->modx->config['pdotools_filter_path'] = '1';
+        foreach (['banana', []] as $garbage) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['filterPath' => $garbage]);
+            $this->assertTrue((bool)$tools->config('filterPath'), 'fallback for garbage ' . var_export($garbage, true));
+        }
+        $this->modx->config['pdotools_filter_path'] = '0';
+        foreach (['banana', []] as $garbage) {
+            $tools = new \ModxPro\PdoTools\CoreTools($this->modx, ['filterPath' => $garbage]);
+            $this->assertFalse((bool)$tools->config('filterPath'), 'fallback for garbage ' . var_export($garbage, true));
+        }
+    }
+
     public function testSharedFenomCompileDirFollowsCurrentCachePath(): void
     {
         // #44: Fenom is a shared service; a per-call cachePath must

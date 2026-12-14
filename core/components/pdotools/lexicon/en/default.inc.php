@@ -46,7 +46,7 @@ $_lang['setting_pdotools_fenom_save_on_errors'] = 'Save errors';
 $_lang['setting_pdotools_fenom_save_on_errors_desc'] = 'Enable this option to save Fenom compilation errors to the "core/cache/pdotools/error" directory for later debugging.';
 
 $_lang['setting_pdotools_filter_path'] = 'Filter the file element\'s path.';
-$_lang['setting_pdotools_filter_path_desc'] = 'Removes the "../" construction from the path to the file element.';
+$_lang['setting_pdotools_filter_path_desc'] = 'Confines @FILE paths to the elements path. When enabled, ".." segments staying inside it work; escapes are refused like missing files. To load elements outside the elements path, point elementsPath directly at that directory (absolute path) or pass &filterPath=0 (a per-call value wins over this setting).';
 // #82: service class overrides read by bootstrap.php.
 $_lang['setting_pdotools_pdotools_class'] = 'CoreTools service class';
 $_lang['setting_pdotools_pdotools_class_desc'] = 'Class name (or subclass) used for the CoreTools service. An unknown or unrelated class falls back to the default.';

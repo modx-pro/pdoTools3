@@ -44,6 +44,8 @@ $_lang['setting_pdotools_fenom_cache'] = 'Caching verarbeiteter Chunks';
 $_lang['setting_pdotools_fenom_cache_desc'] = 'Wenn Sie große und komplexe Fenom-Chunks verwenden, können Sie das Caching der verarbeiteten Versionen aktivieren. Diese werden nur aktualisiert, wenn Sie den System-Cache leeren. Nicht empfohlen während der Entwicklung der Website.';
 $_lang['setting_pdotools_fenom_save_on_errors'] = 'Fehlermeldungen speichern';
 $_lang['setting_pdotools_fenom_save_on_errors_desc'] = 'Aktivieren Sie diese Einstellung, um die Fenom-Compiler-Fehlermeldungen im Verzeichnis "core/cache/pdotools/error" zum späteren Debuggen zu speichern.';
+$_lang['setting_pdotools_filter_path'] = 'Pfad des Datei-Elements filtern.';
+$_lang['setting_pdotools_filter_path_desc'] = 'Begrenzt @FILE-Pfade auf den Element-Pfad. Wenn aktiviert, funktionieren „..“-Segmente innerhalb dieses Pfades; ein Verlassen wird wie bei fehlenden Dateien abgelehnt. Um Elemente außerhalb des Element-Pfades zu laden, verweisen Sie elementsPath direkt auf das Zielverzeichnis (absoluter Pfad) oder übergeben Sie &filterPath=0 (ein übergebener Wert hat Vorrang vor dieser Einstellung).';
 // #82: service class overrides read by bootstrap.php.
 $_lang['setting_pdotools_pdotools_class'] = 'Klasse des CoreTools-Dienstes';
 $_lang['setting_pdotools_pdotools_class_desc'] = 'Klassenname (oder Unterklasse) für den CoreTools-Dienst. Eine unbekannte oder fremde Klasse wird durch den Standard ersetzt.';
