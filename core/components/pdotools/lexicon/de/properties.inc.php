@@ -23,7 +23,7 @@ $_lang['pdotools_prop_tvFiltersAndDelimiter'] = 'Die Zeichenkette, die in "&tvFi
 $_lang['pdotools_prop_tvFiltersOrDelimiter'] = 'Die Zeichenkette, die in "&tvFilters" verwendet wird, um zwei logische Ausdrücke, die durch ein logisches ODER verbunden sind, zu trennen (oder anders ausgedrückt: Die hier eingegebene Zeichenkette ersetzt das ODER). Der Standardwert ist "||".';
 
 $_lang['pdotools_prop_last'] = 'Geben Sie den idx-Wert an, der die letzte Ressource repräsentiert (siehe Eigenschaften "idx" und "tplLast"). Standardmäßig ist dies die Anzahl der verarbeiteten Ressourcen + der erste idx-Wert - 1.';
-$_lang['pdotools_prop_neighbors_limit'] = 'Die Anzahl der benachbarten Dokumente zur Linken und Rechten. Die Standardeinstellung ist 1.';
+$_lang['pdotools_prop_neighbors_limit'] = 'Die Anzahl der benachbarten Dokumente zur Linken und Rechten. Die Standardeinstellung ist 1. "0" bedeutet unbegrenzt auf beiden Seiten.';
 $_lang['pdotools_prop_limit'] = 'Begrenzt die Anzahl der zurückgegebenen Ressourcen. Geben Sie "0" ein, wenn die Anzahl nicht begrenzt werden soll.';
 $_lang['pdotools_prop_limitOnPage'] = 'Seitengröße einer Paginierungsseite für pdoPage, unabhängig von &limit. Überschreibt &limit (einschließlich ?limit= in der URL), wenn größer als 0, und wird dem inneren Element als dessen limit übergeben (dessen eigenes Property-Set-Limit verliert); das Total wird dadurch nicht begrenzt — den Pool über Auswahlkriterien (&where, Parents, Daten) begrenzen.';
 $_lang['pdotools_prop_offset'] = 'Gibt an, wie viele der bei der Suche gefundenen Ressourcen übersprungen werden sollen. Der Standardwert ist "0".';

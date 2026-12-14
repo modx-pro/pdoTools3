@@ -14,9 +14,12 @@ $pdoFetch->addTime('pdoTools loaded');
 if (empty($id)) {
     $id = $modx->resource->id;
 }
-if (empty($limit)) {
-    $limit = 1;
-}
+// #67: unset/null/''/non-numeric keep the default of 1; 0 means
+// unlimited neighbors on both sides (as &limit=0 elsewhere in
+// pdoTools); any negative value (checked before the cast, so -0.5
+// clamps too) falls back to the default 1.
+$limitValue = isset($limit) && is_numeric($limit) ? (float)$limit : 1;
+$limit = $limitValue < 0 ? 1 : (int)$limitValue;
 // #48: align the programmatic path with the snippet property default
 // (depth=0: only direct children are expanded when &parents is given).
 // Without this, calls lacking &depth (or passing ''/null) inherited
@@ -92,12 +95,15 @@ foreach ($ids as $v) {
         $prev[] = $v['id'];
     } else {
         $next[] = $v['id'];
-        if (count($next) >= $limit) {
+        if ($limit > 0 && count($next) >= $limit) {
             break;
         }
     }
 }
-$prev = array_splice($prev, $limit * -1);
+// #67: 0 = unlimited, keep the whole prev side.
+if ($limit > 0) {
+    $prev = array_splice($prev, $limit * -1);
+}
 if (!empty($loop)) {
     if (!count($prev)) {
         $v = end($ids);

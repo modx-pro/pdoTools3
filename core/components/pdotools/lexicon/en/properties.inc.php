@@ -23,7 +23,7 @@ $_lang['pdotools_prop_tvFiltersAndDelimiter'] = 'The delimiter to use to separat
 $_lang['pdotools_prop_tvFiltersOrDelimiter'] = 'The delimiter to use to separate logical OR expressions in "&tvFilters". Default is "||".';
 
 $_lang['pdotools_prop_last'] = 'Define the idx which represents the last resource. Default is # of resources being summarized + first - 1.';
-$_lang['pdotools_prop_neighbors_limit'] = 'The number of neighboring documents on the right and left. The default is 1.';
+$_lang['pdotools_prop_neighbors_limit'] = 'The number of neighboring documents on the right and left. The default is 1. Use "0" for unlimited neighbors on both sides.';
 $_lang['pdotools_prop_limit'] = 'Limits the number of resources returned.  Use "0" for unlimited results.';
 $_lang['pdotools_prop_limitOnPage'] = 'Size of one pagination page for pdoPage, independently of &limit. When greater than 0, overrides &limit (including ?limit= in the URL) and is forwarded to the inner element as its limit (its own property-set limit loses); the total is not capped by it — bound the pool with selection criteria (&where, parents, dates).';
 $_lang['pdotools_prop_offset'] = 'An offset of resources returned by the criteria to skip.';

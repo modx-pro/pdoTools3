@@ -175,6 +175,101 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         }
     }
 
+    public function testLimitZeroMeansUnlimitedNeighbors(): void
+    {
+        // #67: &limit=0 used to collapse into the default 1 via
+        // empty(); 0 now means unlimited on both sides (as elsewhere
+        // in pdoTools), ''/unset still defaults to 1 and negatives
+        // clamp to 1. With &loop=1 at an edge the wrap-around
+        // neighbor is rendered once, in the prev bucket (bucket
+        // priority in the renderer — pinned as documented behavior).
+        $template = (int)self::$modx->resource->get('template');
+        $created = [];
+
+        try {
+            $parent = $this->createTestResource('__test_neighbors67_parent', 0, $template);
+            $created[] = $parent;
+            $children = [];
+            for ($i = 1; $i <= 5; $i++) {
+                $child = $this->createTestResource('__test_neighbor67_' . $i, (int)$parent->get('id'), $template);
+                $child->set('menuindex', $i);
+                $child->save();
+                $created[] = $child;
+                $children[$i] = $child;
+            }
+            self::$modx->cacheManager->clearCache();
+
+            $base = [
+                'tplPrev' => '@INLINE [[+pagetitle]];',
+                'tplUp' => '@INLINE [[+pagetitle]];',
+                'tplNext' => '@INLINE [[+pagetitle]];',
+                'tplWrapper' => '@INLINE P:[[+prev]]U:[[+up]]N:[[+next]]',
+                'loop' => 0,
+                'outputSeparator' => '',
+            ];
+            $run = function (int $current, array $extra) use ($base): string {
+                // array_merge (not +): extras must override $base keys
+                // such as loop=0.
+                return (string)$this->runPdoSnippet('pdoNeighbors', array_merge($base, $extra, ['id' => $current]));
+            };
+
+            // Middle child, limit=0: every neighbor on both sides.
+            $out = $run((int)$children[3]->get('id'), ['limit' => '0']);
+            $this->assertSame(
+                'P:__test_neighbor67_1;__test_neighbor67_2;U:__test_neighbors67_parent;N:__test_neighbor67_4;__test_neighbor67_5;',
+                $out
+            );
+
+            // Empty limit keeps the default of 1 per side.
+            $out = $run((int)$children[3]->get('id'), ['limit' => '']);
+            $this->assertSame(
+                'P:__test_neighbor67_2;U:__test_neighbors67_parent;N:__test_neighbor67_4;',
+                $out
+            );
+
+            // Negative limit clamps to the default of 1 per side.
+            $out = $run((int)$children[3]->get('id'), ['limit' => '-1']);
+            $this->assertSame(
+                'P:__test_neighbor67_2;U:__test_neighbors67_parent;N:__test_neighbor67_4;',
+                $out
+            );
+
+            // limit=2 caps both sides at two.
+            $out = $run((int)$children[3]->get('id'), ['limit' => '2']);
+            $this->assertSame(
+                'P:__test_neighbor67_1;__test_neighbor67_2;U:__test_neighbors67_parent;N:__test_neighbor67_4;__test_neighbor67_5;',
+                $out
+            );
+
+            // First child with limit=0 and loop=1: the wrap-around
+            // neighbor is rendered once, in the prev bucket (bucket
+            // priority), not duplicated in the unlimited next list.
+            $out = $run((int)$children[1]->get('id'), ['limit' => '0', 'loop' => '1']);
+            $this->assertSame(
+                'P:__test_neighbor67_5;U:__test_neighbors67_parent;N:__test_neighbor67_2;__test_neighbor67_3;__test_neighbor67_4;',
+                $out
+            );
+
+            // Int 0 behaves exactly like the string '0' above.
+            $out = $run((int)$children[3]->get('id'), ['limit' => 0]);
+            $this->assertSame(
+                'P:__test_neighbor67_1;__test_neighbor67_2;U:__test_neighbors67_parent;N:__test_neighbor67_4;__test_neighbor67_5;',
+                $out
+            );
+
+            // Last child with limit=0 and loop=1: the wrap candidate
+            // (first child) is already in the unlimited prev list, so
+            // the loop adds nothing new and next stays empty.
+            $out = $run((int)$children[5]->get('id'), ['limit' => '0', 'loop' => '1']);
+            $this->assertSame(
+                'P:__test_neighbor67_1;__test_neighbor67_2;__test_neighbor67_3;__test_neighbor67_4;U:__test_neighbors67_parent;N:',
+                $out
+            );
+        } finally {
+            $this->removeTestResources($created);
+        }
+    }
+
     /**
      * @return array{0: modResource, 1: array<int, modResource>}
      */
