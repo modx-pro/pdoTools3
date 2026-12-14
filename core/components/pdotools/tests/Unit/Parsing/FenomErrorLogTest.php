@@ -151,5 +151,11 @@ class FenomErrorLogTest extends TestCase
             '{var $limit = [[+limit]]}',
             (string)$this->pdoTools->getExactCache('error/modchunk/inline-broken')
         );
+
+        foreach (glob($customPath . '/file/*') ?: [] as $madeFile) {
+            @unlink($madeFile);
+        }
+        @rmdir($customPath . '/file');
+        @rmdir($customPath);
     }
 }

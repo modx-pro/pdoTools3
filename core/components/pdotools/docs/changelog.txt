@@ -102,7 +102,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#95] [transport] Register four settings the code reads via `getOption()` but the package never created: `pdotools_cache_path`, `pdotools_fenom_syntax`, `pdotools_file_chunk_extensions` and `pdotools_remove_user_sensitive_data` now ship in `transport.settings.php` with the current code defaults as values and descriptions in the en/ru/de lexicons, like the class overrides from #82. Values mirror the code defaults exactly, so default behaviour is unchanged.
 
-- [#96] [Fenom] `setCompileDir()` rebuilt any compile path under `MODX_CORE_PATH`, so a `pdotools_cache_path` outside the core (e.g. `/var/cache/pdotools`) was silently relocated into the core tree. Absolute paths are now used as given (created recursively as needed); relative paths keep the historical under-core resolution, and the stripped form returned by no-arg `getCompileDir()` is preserved for the #44 change detection. `CoreTools::getFenom()` passes the absolute cache path to the sync likewise.
+- [#96] [Fenom] `setCompileDir()` rebuilt any compile path under `MODX_CORE_PATH`, so a `pdotools_cache_path` outside the core (e.g. `/var/cache/pdotools`) was silently relocated into the core tree. Absolute paths are now used as given (created recursively as needed; an unwritable absolute path surfaces Fenom's `LogicException` instead of silently relocating under the core); relative paths keep the historical under-core resolution, and the stripped form returned by no-arg `getCompileDir()` is preserved for the #44 change detection. `CoreTools::getFenom()` passes the absolute cache path to the sync likewise.
 
 ### Changed
 

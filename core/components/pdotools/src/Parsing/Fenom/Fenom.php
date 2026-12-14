@@ -215,21 +215,19 @@ class Fenom extends \Fenom
      */
     public function setCompileDir(string $dir): static
     {
-        // #96: an absolute path is used as given (a cachePath outside
-        // MODX_CORE_PATH must not be rebuilt under the core path);
-        // a relative path keeps the historical under-core resolution.
+        // #96: an absolute path (Unix or Windows drive) is used as
+        // given (a cachePath outside MODX_CORE_PATH must not be rebuilt
+        // under the core path); a relative path keeps the historical
+        // under-core resolution.
         $dir = str_replace('\\', '/', $dir);
-        if (str_starts_with($dir, '/')) {
+        if (str_starts_with($dir, '/') || preg_match('#^[A-Za-z]:/#', $dir)) {
             $path = rtrim($dir, '/') . '/';
-            if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
-                $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
-            }
         } else {
             $relative = trim($dir, '/');
             $path = MODX_CORE_PATH . ($relative === '' ? '' : $relative . '/');
-            if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
-                $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
-            }
+        }
+        if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
+            $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
         }
 
         $result = parent::setCompileDir($path);

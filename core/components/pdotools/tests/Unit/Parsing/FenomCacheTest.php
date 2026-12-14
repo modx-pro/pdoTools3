@@ -23,7 +23,7 @@ class FenomCacheTest extends TestCase
 
     public function testUseFenomCacheWritesAndReloadsCompileFile(): void
     {
-        // setCompileDir() always rebuilds paths under MODX_CORE_PATH.
+        // Absolute cachePaths are used as given (#96); this one sits under MODX_CORE_PATH.
         $cachePath = rtrim(MODX_CORE_PATH, '/') . '/cache/pdotools-filecache';
         $fileDir = $cachePath . '/file';
         $this->cleanCompileDir($fileDir);
@@ -85,7 +85,7 @@ class FenomCacheTest extends TestCase
                 $outside . '/file/' . $fenom->getCompileName(md5('{var $x = 42}{$x}'))
             );
         } finally {
-            foreach (glob($outside . '/file/*.php') ?: [] as $f) {
+            foreach (glob($outside . '/file/*') ?: [] as $f) {
                 @unlink($f);
             }
             @rmdir($outside . '/file');

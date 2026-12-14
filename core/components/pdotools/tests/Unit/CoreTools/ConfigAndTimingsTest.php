@@ -320,7 +320,7 @@ class ConfigAndTimingsTest extends TestCase
             rtrim($fenom->getCompileDir(null), '/')
         );
         $this->assertSame(
-            trim(str_replace(MODX_CORE_PATH, '', $secondCache . '/file'), '/'),
+            ltrim($secondCache . '/file', '/'),
             $fenom->getCompileDir()
         );
 
@@ -343,6 +343,16 @@ class ConfigAndTimingsTest extends TestCase
             $secondElements,
             $fenom->getProvider('file')->getElementsPath()
         );
+
+        foreach ([$firstCache . '/file', $secondCache . '/file'] as $madeDir) {
+            foreach (glob($madeDir . '/*') ?: [] as $madeFile) {
+                @unlink($madeFile);
+            }
+            @rmdir($madeDir);
+        }
+        @rmdir($firstCache);
+        @rmdir($secondCache);
+        @rmdir($base96);
     }
 
     public function testGetFenomToleratesCustomClassWithoutFileProvider(): void
@@ -382,6 +392,35 @@ class ConfigAndTimingsTest extends TestCase
         $other = new \ModxPro\PdoTools\CoreTools($modx, ['cachePath' => '/tmp/pdotools44-b']);
         $other->getFenom();
         $this->assertSame('custom/compile44', $fenom->getCompileDir());
+
+        // #96: an absolute customized path is likewise kept as given.
+        $absoluteCustom = sys_get_temp_dir() . '/pdotools44abs-' . uniqid('', true);
+        $modxAbsolute = new class($absoluteCustom) extends \MODX\Revolution\modX {
+            private string $customDir;
+
+            public function __construct(string $customDir)
+            {
+                parent::__construct();
+                $this->customDir = $customDir;
+            }
+
+            public function invokeEvent($name, array $params = [])
+            {
+                if ($name === 'pdoToolsOnFenomInit' && isset($params['fenom'])) {
+                    $params['fenom']->setCompileDir($this->customDir);
+                }
+
+                return [];
+            }
+        };
+        $absoluteTools = new \ModxPro\PdoTools\CoreTools($modxAbsolute, ['cachePath' => '/tmp/pdotools44-c']);
+        $absoluteFenom = $absoluteTools->getFenom();
+        $this->assertTrue($absoluteFenom->isCompileDirCustomized());
+        $this->assertSame($absoluteCustom, rtrim($absoluteFenom->getCompileDir(null), '/'));
+        $otherAbsolute = new \ModxPro\PdoTools\CoreTools($modxAbsolute, ['cachePath' => '/tmp/pdotools44-d']);
+        $otherAbsolute->getFenom();
+        $this->assertSame($absoluteCustom, rtrim($absoluteFenom->getCompileDir(null), '/'));
+        @rmdir($absoluteCustom);
     }
 
     public function testEmptyCacheBaseNormalizesToFileDir(): void
