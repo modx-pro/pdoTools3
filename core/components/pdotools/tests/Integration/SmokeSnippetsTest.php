@@ -628,6 +628,37 @@ class SmokeSnippetsTest extends ModxTestCase
         }
     }
 
+    public function testSmokePdoRelated(): void
+    {
+        // #146: shared SmokeMarker value ranks the sibling first;
+        // data mode returns the same rows with match counters.
+        $marker = $this->ensureTv('SmokeMarker');
+        $this->setTvValue($marker, $this->childIds['B'], 'SMOKE_A');
+        self::$modx->cacheManager->clearCache();
+
+        $out = (string)$this->runPdoSnippet('pdoRelated', [
+            'id' => $this->childIds['A'],
+            'tvs' => 'SmokeMarker',
+            'tpl' => '@INLINE [[+pagetitle]]=[[+matches]];',
+        ]);
+        $this->assertStringContainsString('SmokeChildB=1;', $out);
+
+        $rows = $this->runPdoSnippet('pdoRelated', [
+            'id' => $this->childIds['A'],
+            'tvs' => 'SmokeMarker',
+            'return' => 'data',
+        ]);
+        $this->assertIsArray($rows);
+        $this->assertSame(['SmokeChildB'], array_column($rows, 'pagetitle'));
+
+        $rows = $this->runPdoSnippet('pdoRelated', [
+            'id' => 999999999,
+            'tvs' => 'SmokeMarker',
+            'return' => 'data',
+        ]);
+        $this->assertSame([], $rows);
+    }
+
     public function testSmokePdoSitemap(): void
     {
         // Data return (safe in-process mode).

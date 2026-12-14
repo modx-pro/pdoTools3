@@ -216,3 +216,9 @@ $_lang['pdotools_prop_twitterSite'] = 'twitter:site value (seoTwitterSite placeh
 $_lang['pdotools_prop_jsonLd'] = 'Build the JSON-LD placeholder (WebPage + BreadcrumbList over the parent chain).';
 $_lang['pdotools_prop_tplJsonLd'] = 'Optional custom JSON-LD template. The snippet placeholders are available inside it (seoTitle/seoDescription unescaped there).';
 $_lang['pdotools_prop_tplHead'] = 'Optional template for a ready <head> block: when set, the snippet returns the rendered block instead of an empty string. Works with both MODX [[+...]] and Fenom {$...} placeholders.';
+// pdoRelated (#146)
+$_lang['pdotools_prop_tvs'] = 'Comma-separated TV names to compare. Values are compared as wholes (multiselect elements separately): trimmed, case-insensitive for strings, numeric for number TVs. Empty with byParent off gives an empty result.';
+$_lang['pdotools_prop_byParent'] = 'Count a shared parent as one match as well.';
+$_lang['pdotools_prop_minMatches'] = 'Minimal number of matches for a candidate to be included.';
+$_lang['pdotools_prop_poolLimit'] = 'Maximal number of candidates fetched before counting/sorting (per pool: by TVs and by parent). 0 means unlimited.';
+$_lang['pdotools_prop_sameClass'] = 'Restrict candidates to the source resource class.';
