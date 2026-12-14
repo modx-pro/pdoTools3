@@ -352,6 +352,16 @@ if (!empty($returnIds)) {
         return $output;
     }
 } elseif ($return === 'data') {
+    // #65: honor toPlaceholder/toSeparatePlaceholders in data mode too
+    // (as pdoNeighbors/pdoCrumbs do), then return the array for
+    // programmatic callers.
+    if (!empty($toSeparatePlaceholders)) {
+        $modx->setPlaceholders($output, $toSeparatePlaceholders);
+    }
+    if (!empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $output);
+    }
+
     return $output;
 } elseif (!empty($toSeparatePlaceholders)) {
     $modx->setPlaceholders($output, $toSeparatePlaceholders);

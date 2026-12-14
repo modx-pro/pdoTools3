@@ -211,4 +211,60 @@ class SnippetPdoUsersTest extends ModxTestCase
         $this->assertIsString($out);
         $this->assertNotSame('', $out);
     }
+
+    public function testToPlaceholderHonoredInDataMode(): void
+    {
+        // #65: &return=data must set &toPlaceholder (and separate
+        // placeholders) before returning the array for programmatic
+        // callers, like pdoNeighbors/pdoCrumbs already do.
+        $this->ensureUser('pdousers65main');
+
+        $previous = self::$modx->getPlaceholder('usersData65');
+        $previousSeparate = self::$modx->getPlaceholder('sep650username');
+        try {
+            $out = $this->runPdoSnippet('pdoUsers', [
+                'return' => 'data',
+                'toPlaceholder' => 'usersData65',
+                'users' => 'pdousers65main',
+            ]);
+            $this->assertIsArray($out);
+            $stored = self::$modx->getPlaceholder('usersData65');
+            $this->assertIsArray($stored);
+            $this->assertSame(['pdousers65main'], array_column($stored, 'username'));
+
+            // Both placeholder parameters in a single data call: the
+            // separate placeholders are flattened by setPlaceholders
+            // into <prefix><index><field> keys (sep650username).
+            $out = $this->runPdoSnippet('pdoUsers', [
+                'return' => 'data',
+                'toPlaceholder' => 'usersData65',
+                'toSeparatePlaceholders' => 'sep65',
+                'users' => 'pdousers65main',
+            ]);
+            $this->assertIsArray($out);
+            $this->assertSame('pdousers65main', self::$modx->getPlaceholder('sep650username'));
+            $stored = self::$modx->getPlaceholder('usersData65');
+            $this->assertIsArray($stored);
+            $this->assertSame(['pdousers65main'], array_column($stored, 'username'));
+
+            // Empty result in data mode still sets the placeholder.
+            $out = $this->runPdoSnippet('pdoUsers', [
+                'return' => 'data',
+                'toPlaceholder' => 'usersData65',
+                'users' => 'pdousers65nonexist',
+            ]);
+            $this->assertSame([], $out);
+            $this->assertSame([], self::$modx->getPlaceholder('usersData65'));
+
+            // Direct return still works without toPlaceholder.
+            $out = $this->runPdoSnippet('pdoUsers', [
+                'return' => 'data',
+                'limit' => 5,
+            ]);
+            $this->assertIsArray($out);
+        } finally {
+            self::$modx->setPlaceholder('usersData65', $previous);
+            self::$modx->setPlaceholder('sep650username', $previousSeparate);
+        }
+    }
 }
