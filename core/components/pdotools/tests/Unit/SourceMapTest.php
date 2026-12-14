@@ -28,7 +28,6 @@ class SourceMapTest extends TestCase
             ['ModxPro\\PdoTools\\Parsing\\Fenom\\Support\\App', 'src/Parsing/Fenom/Support/App.php'],
             ['ModxPro\\PdoTools\\Parsing\\Fenom\\Support\\Lexicon', 'src/Parsing/Fenom/Support/Lexicon.php'],
             ['ModxPro\\PdoTools\\Parsing\\Fenom\\Support\\CacheManager', 'src/Parsing/Fenom/Support/CacheManager.php'],
-            ['ModxPro\\PdoTools\\Support\\DateFormat', 'src/Support/DateFormat.php'],
         ];
     }
 

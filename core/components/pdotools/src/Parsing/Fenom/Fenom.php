@@ -195,12 +195,17 @@ class Fenom extends \Fenom
 
     /**
      * Directory currently used for compiled templates (#44).
-     *
-     * @return string|null
+     * Fenom 3.1.1 added the optional $scm (compile-store) argument:
+     * delegate it to the parent so its internal lookups keep working,
+     * and keep returning the stripped MODX-relative path otherwise.
      */
-    public function getCompileDir()
+    public function getCompileDir(?string $scm = null): string
     {
-        return $this->compileDir;
+        if ($scm !== null) {
+            return parent::getCompileDir($scm);
+        }
+
+        return $this->compileDir ?? parent::getCompileDir();
     }
 
     /**

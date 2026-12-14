@@ -80,7 +80,7 @@ abstract class ElementProvider implements ProviderInterface
             return 0.0;
         }
 
-        if ($element->isStatic() && ($file = $element->getSourceFile())) {
+        if (method_exists($element, 'isStatic') && $element->isStatic() && ($file = $element->getSourceFile())) {
             $mtime = @filemtime($file);
 
             return $mtime !== false ? (float)$mtime : 0.0;
