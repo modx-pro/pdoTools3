@@ -57,3 +57,17 @@ $_lang['setting_pdotools_menubuilder_class'] = 'Класс сервиса MenuBu
 $_lang['setting_pdotools_menubuilder_class_desc'] = 'Имя класса (или подкласса) сервиса MenuBuilder. Несуществующий или посторонний класс: используется класс по умолчанию.';
 $_lang['setting_pdotools_fenom_class'] = 'Класс сервиса Fenom';
 $_lang['setting_pdotools_fenom_class_desc'] = 'Имя класса (или подкласса) сервиса Fenom. Несуществующий или посторонний класс: используется класс по умолчанию.';
+
+// pdoCalendar month names (#147, intl fallback)
+$_lang['pdocalendar_month_01'] = 'январь';
+$_lang['pdocalendar_month_02'] = 'февраль';
+$_lang['pdocalendar_month_03'] = 'март';
+$_lang['pdocalendar_month_04'] = 'апрель';
+$_lang['pdocalendar_month_05'] = 'май';
+$_lang['pdocalendar_month_06'] = 'июнь';
+$_lang['pdocalendar_month_07'] = 'июль';
+$_lang['pdocalendar_month_08'] = 'август';
+$_lang['pdocalendar_month_09'] = 'сентябрь';
+$_lang['pdocalendar_month_10'] = 'октябрь';
+$_lang['pdocalendar_month_11'] = 'ноябрь';
+$_lang['pdocalendar_month_12'] = 'декабрь';

@@ -222,3 +222,20 @@ $_lang['pdotools_prop_byParent'] = 'Считать общего родителя
 $_lang['pdotools_prop_minMatches'] = 'Минимум совпадений для попадания кандидата в выборку.';
 $_lang['pdotools_prop_poolLimit'] = 'Максимум кандидатов, загружаемых до подсчёта и сортировки (на каждый пул: по ТВ и по родителю). 0 — без ограничения.';
 $_lang['pdotools_prop_sameClass'] = 'Ограничивать кандидатов классом ресурса-источника.';
+
+// pdoCalendar (#147)
+$_lang['pdotools_prop_dateTv'] = 'ТВ с датой события (timestamp или читаемая дата/время). Пустое или неизвестное ТВ откатывает все строки на dateField.';
+$_lang['pdotools_prop_endDateTv'] = 'Необязательное ТВ с датой окончания; событие показывается в каждый день диапазона. Пустое/невалидное значение трактуется как отсутствие окончания.';
+$_lang['pdotools_prop_mode'] = 'month: один месяц с навигацией prev/next; upcoming: ближайшие события; range: явный диапазон dateFrom/dateTo.';
+$_lang['pdotools_prop_year'] = 'Год для режима month. 0/пусто — из URL (yearKey) или текущий период.';
+$_lang['pdotools_prop_month'] = 'Месяц (1–12) для режима month. 0/пусто — из URL (monthKey) или текущий период.';
+$_lang['pdotools_prop_yearKey'] = 'Имя параметра URL с годом для навигации по месяцам.';
+$_lang['pdotools_prop_monthKey'] = 'Имя параметра URL с месяцем для навигации по месяцам.';
+$_lang['pdotools_prop_dateFrom'] = 'Явное начало периода для режима range (и нижняя граница для upcoming).';
+$_lang['pdotools_prop_dateTo'] = 'Явный конец периода для режима range (и верхняя граница для upcoming).';
+$_lang['pdotools_prop_daysAhead'] = 'Для режима upcoming: события от сегодня на столько дней вперёд (перекрывается явными dateFrom/dateTo).';
+$_lang['pdotools_prop_includePast'] = 'Для режима upcoming: не отбрасывать прошедшие события.';
+$_lang['pdotools_prop_showEmptyDays'] = 'Рендерить дни без событий через tplEmptyDay (для сетки календаря).';
+$_lang['pdotools_prop_tplEvent'] = 'Шаблон события внутри дня. Плейсхолдеры: поля ресурса плюс eventDate, eventTime, day, month, year, weekday, isWeekend, idx. Пусто — события рендерятся пустой строкой.';
+$_lang['pdotools_prop_tplEmptyDay'] = 'Шаблон дня без событий (при включённом showEmptyDays).';
+$_lang['pdotools_prop_tplOuter'] = 'Необязательный шаблон всего периода. Плейсхолдеры: output, title, year, month, prev, next. Работает и с MODX [[+...]], и с Fenom {$...} плейсхолдерами.';
