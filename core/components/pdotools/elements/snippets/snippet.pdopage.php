@@ -41,7 +41,7 @@ if (empty($page)) {
 if (empty($pageLimit)) {
     $pageLimit = 5;
 } else {
-    $pageLimit = (integer)$pageLimit;
+    $pageLimit = (int)$pageLimit;
 }
 if (!isset($plPrefix)) {
     $plPrefix = '';
@@ -119,7 +119,7 @@ if ($snippet = $modx->getObject(modSnippet::class, ['name' => 'pdoPage'])) {
 if (isset($_REQUEST[$pageVarKey]) && $strictMode && (!is_numeric($_REQUEST[$pageVarKey]) || ($_REQUEST[$pageVarKey] <= 1 && !$isAjax))) {
     return $paginator->redirectToFirst($isAjax);
 } elseif (!empty($_REQUEST[$pageVarKey])) {
-    $page = (integer)$_REQUEST[$pageVarKey];
+    $page = (int)$_REQUEST[$pageVarKey];
 }
 $scriptProperties['page'] = $page;
 $scriptProperties['request'] = $_REQUEST;
@@ -270,7 +270,7 @@ if ($isAjax) {
         }
     }
 
-    $maxIterations = (integer)$modx->getOption('parser_max_iterations', null, 10);
+    $maxIterations = (int)$modx->getOption('parser_max_iterations', null, 10);
     $modx->getParser()->processElementTags('', $data['output'], false, false, '[[', ']]', [], $maxIterations);
     $modx->getParser()->processElementTags('', $data['output'], true, true, '[[', ']]', [], $maxIterations);
 

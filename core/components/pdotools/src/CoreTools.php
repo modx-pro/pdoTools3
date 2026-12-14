@@ -1797,8 +1797,8 @@ class CoreTools
                 : $this->modx->getOption('cache_resource_handler', null, 'xPDOFileCache'),
 
             xPDO::OPT_CACHE_EXPIRES => isset($options['cacheTime']) && $options['cacheTime'] !== ''
-                ? (integer)$options['cacheTime']
-                : (integer)$this->modx->getOption('cache_resource_expires', null, 0),
+                ? (int)$options['cacheTime']
+                : (int)$this->modx->getOption('cache_resource_expires', null, 0),
         ];
 
         return $cacheOptions;

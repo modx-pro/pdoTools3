@@ -35,7 +35,7 @@ $_lang['setting_pdotools_fenom_options_desc'] = 'JSON строка с масси
 $_lang['setting_pdotools_fenom_cache'] = 'Кэширование скомпилированных чанков';
 $_lang['setting_pdotools_fenom_cache_desc'] = 'Если вы используете большие и сложные чанки Fenom, то можно включить кэширование их скомпилированных версий. Они будут обновляться только при очистке системного кэша. Не рекомендуется при разработке сайта.';
 $_lang['setting_pdotools_fenom_save_on_errors'] = 'Сохранять ошибки';
-$_lang['setting_pdotools_fenom_save_on_errors_desc'] = 'Включите эту опцию, чтобы сохранять ошибки компиляции Fenom в директорию "core/cache/default/pdotools/error" для последующей отладки.';
+$_lang['setting_pdotools_fenom_save_on_errors_desc'] = 'Включите эту опцию, чтобы сохранять ошибки компиляции Fenom в директорию "core/cache/pdotools/error" для последующей отладки.';
 $_lang['setting_pdotools_filter_path'] = 'Фильтровать путь к файлу';
 $_lang['setting_pdotools_filter_path_desc'] = 'Удаляет из пути к файловому элементу конструкцию "../".';
 // #82: service class overrides read by bootstrap.php.

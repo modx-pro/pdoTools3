@@ -283,6 +283,7 @@ class Fenom extends \Fenom
             $this->pdoTools->addTime('Compiled Fenom chunk with name "' . $name . '"');
         } catch (Exception $e) {
             if ($this->modx->getOption('pdotools_fenom_save_on_errors')) {
+                // #92: section/key mirrored by the sourceDump path in logFenomError().
                 $this->pdoTools->setExactCache('error/' . $name, $content);
             }
             $this->logFenomError($e, $name, $content, $source, 'compile');
@@ -333,7 +334,11 @@ class Fenom extends \Fenom
             $extra['compiled'] = $compiled;
         }
         if ($phase === 'compile' && $this->modx->getOption('pdotools_fenom_save_on_errors')) {
-            $extra['sourceDump'] = rtrim((string)$this->pdoTools->config('cachePath'), '/') . '/error/' . $name;
+            // #92: the dump is written via setExactCache() into the fixed
+            // MODX cache section 'pdotools', NOT under the configurable
+            // cachePath: report that location (default cache layout;
+            // custom handlers/keys may differ).
+            $extra['sourceDump'] = MODX_CORE_PATH . 'cache/pdotools/error/' . $name;
         }
         $message = ErrorLog::format($e, $name, $content, $label, $phase, $extra);
         $this->modx->log(modX::LOG_LEVEL_ERROR, $message);
