@@ -500,7 +500,8 @@ class CoreTools
         // returns the MODX-relative path, other Fenom classes return
         // the absolute one; normalizing both sides makes either work
         // (an empty cacheBase becomes 'file').
-        $cacheBase = trim(str_replace(MODX_CORE_PATH, '', (string)$this->config('cachePath')), '/');
+        $rawCachePath = rtrim((string)$this->config('cachePath'), '/');
+        $cacheBase = trim(str_replace(MODX_CORE_PATH, '', $rawCachePath), '/');
         $compileDir = $cacheBase === '' ? 'file' : $cacheBase . '/file';
         $customized = method_exists($fenom, 'isCompileDirCustomized') && $fenom->isCompileDirCustomized();
         $currentCompileDir = method_exists($fenom, 'getCompileDir') ? $fenom->getCompileDir() : null;
@@ -508,7 +509,10 @@ class CoreTools
             ? trim(str_replace(MODX_CORE_PATH, '', $currentCompileDir), '/')
             : null;
         if (!$customized && $currentStripped !== $compileDir) {
-            $fenom->setCompileDir($compileDir);
+            // #96: pass the absolute cachePath as given; the stripped
+            // form above is only for comparison (and for the empty/
+            // root cachePath fallback, which stays relative 'file').
+            $fenom->setCompileDir($cacheBase === '' ? $compileDir : $rawCachePath . '/file');
             $pathsChanged = true;
         }
         // The file provider captures elementsPath in its constructor;

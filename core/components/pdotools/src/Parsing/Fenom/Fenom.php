@@ -42,7 +42,10 @@ class Fenom extends \Fenom
 
         parent::__construct($provider);
 
-        $this->setCompileDir(rtrim($pdoTools->config('cachePath'), '/') . '/file');
+        // #96: an empty/root cachePath means the historical relative
+        // 'file' under the core path, not the filesystem root.
+        $initialCachePath = rtrim((string)$pdoTools->config('cachePath'), '/');
+        $this->setCompileDir($initialCachePath === '' ? 'file' : $initialCachePath . '/file');
         $initialCompileDir = $this->compileDir;
         $this->addProvider('template', new Template($modx, $pdoTools));
         $this->addProvider('file', new File($modx, $pdoTools));
@@ -212,22 +215,26 @@ class Fenom extends \Fenom
      */
     public function setCompileDir(string $dir): static
     {
-        $dir = str_replace(MODX_CORE_PATH, '', $dir);
-        $path = MODX_CORE_PATH;
-        $tmp = explode('/', trim($dir, '/'));
-        foreach ($tmp as $v) {
-            if (!empty($v)) {
-                $path .= $v . '/';
-            }
-            if (!file_exists($path) && !mkdir($path) && !is_dir($path)) {
-                $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
-            }
+        // #96: an absolute path (Unix or Windows drive) is used as
+        // given (a cachePath outside MODX_CORE_PATH must not be rebuilt
+        // under the core path); a relative path keeps the historical
+        // under-core resolution.
+        $dir = str_replace('\\', '/', $dir);
+        if (str_starts_with($dir, '/') || preg_match('#^[A-Za-z]:/#', $dir)) {
+            $path = rtrim($dir, '/') . '/';
+        } else {
+            $relative = trim($dir, '/');
+            $path = MODX_CORE_PATH . ($relative === '' ? '' : $relative . '/');
+        }
+        if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
+            $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
         }
 
         $result = parent::setCompileDir($path);
         // Keep the stripped path for getCompileDir()/change detection;
-        // upstream resolves it to an absolute directory internally.
-        $this->compileDir = trim(str_replace(MODX_CORE_PATH, '', $dir), '/');
+        // computed from the resolved absolute path so outside-core
+        // locations stay absolute-derived (just slash-trimmed).
+        $this->compileDir = trim(str_replace(MODX_CORE_PATH, '', $path), '/');
 
         return $result;
     }

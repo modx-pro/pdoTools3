@@ -23,7 +23,7 @@ class FenomCacheTest extends TestCase
 
     public function testUseFenomCacheWritesAndReloadsCompileFile(): void
     {
-        // setCompileDir() always rebuilds paths under MODX_CORE_PATH.
+        // Absolute cachePaths are used as given (#96); this one sits under MODX_CORE_PATH.
         $cachePath = rtrim(MODX_CORE_PATH, '/') . '/cache/pdotools-filecache';
         $fileDir = $cachePath . '/file';
         $this->cleanCompileDir($fileDir);
@@ -62,6 +62,35 @@ class FenomCacheTest extends TestCase
         // after a broken include would still pass the output assert).
         clearstatcache(true, $compileFile);
         $this->assertSame($mtimeBefore, filemtime($compileFile));
+    }
+
+    public function testOutsideCoreCachePathIsUsedAsGiven(): void
+    {
+        // #96: a cachePath outside MODX_CORE_PATH must be honored
+        // verbatim instead of being rebuilt under the core path.
+        $outside = sys_get_temp_dir() . '/pdotools96-' . uniqid('', true);
+        $this->ensureCompileDir($outside);
+
+        try {
+            $tools = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools->config([
+                'useFenomCache' => true,
+                'cachePath' => $outside,
+            ]);
+
+            $fenom = new Fenom($this->modx, $tools);
+            $this->assertSame($outside . '/file', rtrim($fenom->getCompileDir(null), '/'));
+            $this->assertSame('42', $fenom->process('{var $x = 42}{$x}'));
+            $this->assertFileExists(
+                $outside . '/file/' . $fenom->getCompileName(md5('{var $x = 42}{$x}'))
+            );
+        } finally {
+            foreach (glob($outside . '/file/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($outside . '/file');
+            @rmdir($outside);
+        }
     }
 
     public function testUseFenomCacheOffWritesNoCompileFile(): void

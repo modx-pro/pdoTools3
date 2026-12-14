@@ -132,7 +132,8 @@ class FenomErrorLogTest extends TestCase
         $this->modx->cacheManager = $this->modx->getCacheManager();
         // #92: a custom cachePath must not leak into the reported dump
         // location: the dump lives in the fixed MODX cache section.
-        $this->pdoTools->config(['cachePath' => '/custom/path92']);
+        $customPath = sys_get_temp_dir() . '/pdotools92-' . uniqid('', true);
+        $this->pdoTools->config(['cachePath' => $customPath]);
         $this->fenom()->process([
             'content' => '{var $limit = [[+limit]]}',
             'binding' => 'modchunk',
@@ -144,11 +145,17 @@ class FenomErrorLogTest extends TestCase
         $this->assertStringContainsString('compile error in inline', $logged);
         $this->assertStringContainsString('source dump:', $logged);
         $this->assertStringContainsString('core/cache/pdotools/error/modchunk/inline-broken', $logged);
-        $this->assertStringNotContainsString('/custom/path92/error/', $logged);
+        $this->assertStringNotContainsString($customPath . '/error/', $logged);
         // The dump itself is retrievable by the key the log path mirrors.
         $this->assertStringContainsString(
             '{var $limit = [[+limit]]}',
             (string)$this->pdoTools->getExactCache('error/modchunk/inline-broken')
         );
+
+        foreach (glob($customPath . '/file/*') ?: [] as $madeFile) {
+            @unlink($madeFile);
+        }
+        @rmdir($customPath . '/file');
+        @rmdir($customPath);
     }
 }

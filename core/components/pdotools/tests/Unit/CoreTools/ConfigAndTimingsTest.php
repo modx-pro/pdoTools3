@@ -303,15 +303,24 @@ class ConfigAndTimingsTest extends TestCase
         // #44: Fenom is a shared service; a per-call cachePath must
         // also retarget the compile dir on the second call in the same
         // request (the service itself is created only once).
-        $first = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => '/custom/cache/first']);
+        // #96: absolute cachePaths outside MODX_CORE_PATH are used as
+        // given (temp dirs keep this off the real filesystem root).
+        $base96 = sys_get_temp_dir() . '/pdotools44sync-' . uniqid('', true);
+        $firstCache = $base96 . '/first';
+        $secondCache = $base96 . '/second';
+        $first = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => $firstCache]);
         $fenom = $first->getFenom();
         $initial = $fenom->getCompileDir();
 
-        $second = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => '/custom/cache/second']);
+        $second = new \ModxPro\PdoTools\CoreTools($this->modx, ['cachePath' => $secondCache]);
         $this->assertSame($fenom, $second->getFenom());
         $this->assertNotSame($initial, $fenom->getCompileDir());
         $this->assertSame(
-            'custom/cache/second/file',
+            $secondCache . '/file',
+            rtrim($fenom->getCompileDir(null), '/')
+        );
+        $this->assertSame(
+            ltrim($secondCache . '/file', '/'),
             $fenom->getCompileDir()
         );
 
@@ -334,6 +343,16 @@ class ConfigAndTimingsTest extends TestCase
             $secondElements,
             $fenom->getProvider('file')->getElementsPath()
         );
+
+        foreach ([$firstCache . '/file', $secondCache . '/file'] as $madeDir) {
+            foreach (glob($madeDir . '/*') ?: [] as $madeFile) {
+                @unlink($madeFile);
+            }
+            @rmdir($madeDir);
+        }
+        @rmdir($firstCache);
+        @rmdir($secondCache);
+        @rmdir($base96);
     }
 
     public function testGetFenomToleratesCustomClassWithoutFileProvider(): void
@@ -373,6 +392,35 @@ class ConfigAndTimingsTest extends TestCase
         $other = new \ModxPro\PdoTools\CoreTools($modx, ['cachePath' => '/tmp/pdotools44-b']);
         $other->getFenom();
         $this->assertSame('custom/compile44', $fenom->getCompileDir());
+
+        // #96: an absolute customized path is likewise kept as given.
+        $absoluteCustom = sys_get_temp_dir() . '/pdotools44abs-' . uniqid('', true);
+        $modxAbsolute = new class($absoluteCustom) extends \MODX\Revolution\modX {
+            private string $customDir;
+
+            public function __construct(string $customDir)
+            {
+                parent::__construct();
+                $this->customDir = $customDir;
+            }
+
+            public function invokeEvent($name, array $params = [])
+            {
+                if ($name === 'pdoToolsOnFenomInit' && isset($params['fenom'])) {
+                    $params['fenom']->setCompileDir($this->customDir);
+                }
+
+                return [];
+            }
+        };
+        $absoluteTools = new \ModxPro\PdoTools\CoreTools($modxAbsolute, ['cachePath' => '/tmp/pdotools44-c']);
+        $absoluteFenom = $absoluteTools->getFenom();
+        $this->assertTrue($absoluteFenom->isCompileDirCustomized());
+        $this->assertSame($absoluteCustom, rtrim($absoluteFenom->getCompileDir(null), '/'));
+        $otherAbsolute = new \ModxPro\PdoTools\CoreTools($modxAbsolute, ['cachePath' => '/tmp/pdotools44-d']);
+        $otherAbsolute->getFenom();
+        $this->assertSame($absoluteCustom, rtrim($absoluteFenom->getCompileDir(null), '/'));
+        @rmdir($absoluteCustom);
     }
 
     public function testEmptyCacheBaseNormalizesToFileDir(): void
