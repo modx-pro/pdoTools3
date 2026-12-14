@@ -47,7 +47,7 @@ $tmp = [
 
     'tplSearch' => [
         'type' => 'textfield',
-        'value' => '@INLINE «[[+mse2_query]]»',
+        'value' => '@INLINE «[[+query]]»',
     ],
     'queryVarKey' => [
         'type' => 'textfield',
