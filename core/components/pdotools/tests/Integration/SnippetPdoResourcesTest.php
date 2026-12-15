@@ -161,7 +161,11 @@ class SnippetPdoResourcesTest extends ModxTestCase
                 'includeContent' => 1,
                 'tpl' => '@INLINE [[+pagetitle]]::[[+content]];',
             ]));
-            $this->assertStringContainsString('Res204Child::;', $out);
+            // L1 runSnippet leaves an unknown [[+content]] placeholder
+            // literal (it renders empty only on HTTP pages): the
+            // guard is that the resource text is not exposed.
+            $this->assertStringContainsString('Res204Child::[[+content]];', $out);
+            $this->assertStringNotContainsString('test resource Res204Child', $out);
         } finally {
             $child->remove();
             $parent->remove();
