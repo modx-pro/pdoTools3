@@ -64,6 +64,12 @@ class Parser extends modParser
                     $content = str_replace($ignore, $key, $content);
                 }
             }
+            // #203: {$...} inside MODX tag parameters belongs to the
+            // snippet call, not to this page-level Fenom pass.
+            // Mask matching tags for the duration of Fenom::process
+            // (restored right after, before the parent parser runs
+            // them), mirroring the {ignore} extraction above.
+            $maskedTags = $this->maskFenomSyntaxTags($content, $prefix, $suffix);
             $_processingUncacheable = $this->_processingUncacheable;
             $this->_processingUncacheable = true;
             $content = $this->pdoTools->getFenom()->process(
@@ -71,11 +77,75 @@ class Parser extends modParser
                 $this->modx->placeholders
             );
             $this->_processingUncacheable = $_processingUncacheable;
+            if ($maskedTags !== []) {
+                $content = strtr($content, $maskedTags);
+            }
         }
 
         return parent::processElementTags($parentTag, $content, $processUncacheable, $removeUnprocessed, $prefix,
             $suffix, $tokens, $depth
         );
+    }
+
+    /**
+     * Mask MODX tags containing Fenom syntax (#203).
+     *
+     * The page-level Fenom pass would otherwise consume `{$...}`
+     * inside tag parameters (e.g. a snippet `&tpl` argument) before
+     * the parent parser ever runs the tag. Tags are collected with
+     * the same recursive pattern modParser uses, so nesting and
+     * duplicates behave exactly as the parent parser sees them;
+     * only tags matching the Fenom syntax gate are masked, and
+     * only for the duration of that one Fenom::process() call.
+     *
+     * @param string $content Page content (modified in place via return by reference semantics of caller)
+     * @param string $prefix
+     * @param string $suffix
+     * @return array<string, string> Mask key => original tag text
+     */
+    private function maskFenomSyntaxTags(&$content, $prefix = '[[', $suffix = ']]')
+    {
+        $fenomSyntax = (string)$this->pdoTools->config('fenomSyntax');
+        if ($fenomSyntax === '' || !preg_match($fenomSyntax, $content)) {
+            return [];
+        }
+
+        $subPrefix = $prefix;
+        $subSuffix = $suffix;
+        if (strlen($prefix) % 2 === 0) {
+            $uniqueCharactersPrefix = count_chars($prefix, 3);
+            if (strlen($uniqueCharactersPrefix) === 1) {
+                $subPrefix = substr($prefix, 0, 1);
+            }
+        }
+        if (strlen($suffix) % 2 === 0) {
+            $uniqueCharactersSuffix = count_chars($suffix, 3);
+            if (strlen($uniqueCharactersSuffix) === 1) {
+                $subSuffix = substr($suffix, 0, 1);
+            }
+        }
+
+        $pattern = '/\Q' . $prefix . '\E((?:(?:[^' . $subSuffix . $subPrefix . ']++[\s\S]*?|(?R))*?))\Q' . $suffix . '\E/x';
+        if (!preg_match_all($pattern, $content, $matches, PREG_SET_ORDER)) {
+            return [];
+        }
+
+        $masked = [];
+        foreach ($matches as $match) {
+            $tagText = $match[0];
+            if (!preg_match($fenomSyntax, $tagText)) {
+                continue;
+            }
+            $key = 'pdotools_masked_tag_' . md5($tagText);
+            $suffixCounter = 0;
+            while (strpos($content, $key) !== false && !isset($masked[$key])) {
+                $key .= '_' . (++$suffixCounter);
+            }
+            $masked[$key] = $tagText;
+            $content = str_replace($tagText, $key, $content);
+        }
+
+        return $masked;
     }
 
     /**
