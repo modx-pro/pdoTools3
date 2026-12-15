@@ -66,6 +66,18 @@ class ParserMaskTagsTest extends TestCase
         $parser->processElementTags('[[!snippet]]', $content, true);
 
         $this->assertSame('@INLINE {$pagetitle};', $content);
+        // The counter returns to its preset value after the call.
+        $this->assertSame(1, $depth->getValue($parser));
+    }
+
+    public function testFenomIfInsideTagParamsSurvives(): void
+    {
+        $content = 'A [[!snippet? &tpl=`@INLINE {if $x}YES{/if} {$pagetitle};`]] B';
+
+        $this->parser()->processElementTags('', $content, true);
+
+        $this->assertStringContainsString('[[!snippet? &tpl=`@INLINE {if $x}YES{/if} {$pagetitle};`]]', $content);
+        $this->assertStringNotContainsString('pdotools_masked_tag_', $content);
     }
 
     public function testPlainTagsAreUntouched(): void

@@ -416,6 +416,30 @@ namespace MODX\Revolution {
                 return $this->_processingUncacheable;
             }
 
+            // Mirrors modParser::collectElementTags (recursive
+            // pattern, PREG_SET_ORDER rows) for Parser tests (#203).
+            public function collectElementTags($origContent, array &$matches, $prefix = '[[', $suffix = ']]')
+            {
+                $subPrefix = $prefix;
+                $subSuffix = $suffix;
+                if (strlen($prefix) % 2 === 0) {
+                    $uniqueCharactersPrefix = count_chars($prefix, 3);
+                    if (strlen($uniqueCharactersPrefix) === 1) {
+                        $subPrefix = substr($prefix, 0, 1);
+                    }
+                }
+                if (strlen($suffix) % 2 === 0) {
+                    $uniqueCharactersSuffix = count_chars($suffix, 3);
+                    if (strlen($uniqueCharactersSuffix) === 1) {
+                        $subSuffix = substr($suffix, 0, 1);
+                    }
+                }
+                $pattern = '/\Q' . $prefix . '\E((?:(?:[^' . $subSuffix . $subPrefix . ']++[\s\S]*?|(?R))*?))\Q' . $suffix . '\E/x';
+                preg_match_all($pattern, $origContent, $matches, PREG_SET_ORDER);
+
+                return count($matches);
+            }
+
             public function realname($unfiltered)
             {
                 $filtered = explode(':', (string)$unfiltered)[0];
