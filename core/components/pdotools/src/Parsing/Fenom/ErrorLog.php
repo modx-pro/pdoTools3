@@ -190,12 +190,11 @@ class ErrorLog
             $reason = $classPos !== false ? substr($class, $classPos + 1) : $class;
         }
         $reasonLimit = 200;
-        if (function_exists('mb_strlen') && function_exists('mb_substr')) {
-            if (mb_strlen($reason) > $reasonLimit) {
-                $reason = mb_substr($reason, 0, $reasonLimit) . '…';
-            }
-        } elseif (strlen($reason) > $reasonLimit) {
-            $reason = substr($reason, 0, $reasonLimit) . '…';
+        $useMb = function_exists('mb_strlen') && function_exists('mb_substr');
+        if (($useMb ? mb_strlen($reason) : strlen($reason)) > $reasonLimit) {
+            $reason = ($useMb
+                ? mb_substr($reason, 0, $reasonLimit)
+                : substr($reason, 0, $reasonLimit)) . '…';
         }
 
         return $reason;
