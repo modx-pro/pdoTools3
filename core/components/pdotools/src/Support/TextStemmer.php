@@ -7,10 +7,13 @@ namespace ModxPro\PdoTools\Support;
  *
  * Deliberately NOT a Snowball port: compact ending rules for
  * English (Porter-style step 1) and Russian (RV-region suffixes),
- * selected per token by script. False friends from the issue
- * acceptance set are pinned by unit tests (cat/catalog and
- * testing/tester stay distinct; RU forms of one noun stem equal),
- * but full Snowball equivalence is not claimed.
+ * selected per token by script (mixed-script tokens follow the
+ * Cyrillic branch). False friends from the issue acceptance set
+ * are pinned by unit tests (cat/catalog and testing/tester stay
+ * distinct; RU forms of one noun stem equal), but full Snowball
+ * equivalence is not claimed — e.g. RU новость/новости and
+ * день/дня do not fully converge, and EN -us/-is endings only
+ * get the plain -s treatment.
  */
 class TextStemmer
 {
@@ -35,12 +38,15 @@ class TextStemmer
         'без' => true, 'все' => true, 'всю' => true, 'там' => true,
         'тут' => true, 'так' => true, 'уже' => true, 'был' => true,
         'была' => true, 'было' => true, 'были' => true, 'быть' => true,
-        'есть' => true, 'его' => true, 'её' => true, 'ему' => true,
-        'неё' => true, 'них' => true, 'нам' => true, 'вас' => true,
+        'есть' => true, 'его' => true, 'её' => true, 'ее' => true, 'ему' => true,
+        'неё' => true, 'нее' => true, 'них' => true, 'нам' => true, 'вас' => true, 'еще' => true,
         'всех' => true, 'или' => true, 'они' => true, 'она' => true,
         'оно' => true, 'ещё' => true, 'этой' => true, 'этого' => true,
         'этом' => true, 'эту' => true, 'этот' => true,
     ];
+
+    /** @var array<int, string>|null RU endings sorted longest-first, built once */
+    private static $russianEndings = null;
 
     /**
      * Split already-lowercased text into word tokens for the
@@ -72,10 +78,14 @@ class TextStemmer
                 $extra[$word] = true;
             }
         }
-        if (!preg_match_all('/[\p{L}\p{N}]+/u', $text, $matches)) {
+        $matchResult = preg_match_all('/[\p{L}\p{N}]+/u', $text, $matches);
+        if ($matchResult === false) {
             // Invalid UTF-8 for the /u modifier: keep the whole
             // value as one token (v1-like degradation).
             return mb_strlen($text, $charset) >= $minLength ? [$text] : [];
+        }
+        if ($matchResult === 0) {
+            return [];
         }
         $tokens = [];
         foreach ($matches[0] as $token) {
@@ -84,7 +94,10 @@ class TextStemmer
             }
             if ($stem && !preg_match('/\d/', $token)) {
                 $token = self::stemWord($token, $charset);
-                if (mb_strlen($token, $charset) < $minLength) {
+                // Stop words are re-checked on the stem: having→have
+                // (a stop word) and a custom stop entry given as a
+                // stem (машин for машины) must not slip through.
+                if (mb_strlen($token, $charset) < $minLength || isset($extra[$token]) || self::isStopWord($token)) {
                     continue;
                 }
             }
@@ -106,6 +119,9 @@ class TextStemmer
     public static function stemWord($word, $charset = 'UTF-8')
     {
         $word = (string)$word;
+        if (preg_match('/\d/', $word)) {
+            return $word;
+        }
         if (preg_match('/\p{Cyrillic}/u', $word)) {
             return self::stemRussian($word, $charset);
         }
@@ -123,7 +139,9 @@ class TextStemmer
     private static function isStopWord($word)
     {
         if (preg_match('/\p{Cyrillic}/u', $word)) {
-            return isset(self::$stopWordsRu[$word]);
+            // ё-typed and е-typed spellings hit the same entries.
+            return isset(self::$stopWordsRu[$word])
+                || isset(self::$stopWordsRu[str_replace('ё', 'е', $word)]);
         }
 
         return isset(self::$stopWordsEn[$word]);
@@ -297,24 +315,27 @@ class TextStemmer
         if ($rvStart === null) {
             return $word;
         }
-        $endings = [
-            // adjective
-            'ими', 'йми', 'его', 'ого', 'ему', 'ому', 'ее', 'ие', 'ые', 'ое', 'ей', 'ий', 'ый', 'ой',
-            'ем', 'им', 'ым', 'ом', 'их', 'ых', 'ую', 'юю', 'ая', 'яя', 'ою', 'ею',
-            // noun
-            'иями', 'ями', 'ами', 'ией', 'иям', 'ием', 'иях', 'ию', 'ью', 'ия', 'ья',
-            'ев', 'ов', 'ье', 'а', 'е', 'и', 'й', 'ям', 'ем', 'ам', 'ом', 'о', 'у', 'ах', 'ях',
-            'ы', 'ь', 'ю', 'я',
-            // verb (common conjugation/infinitive tails)
-            'уей', 'ать', 'ять', 'еть', 'ить', 'уть', 'ыть', 'ешь', 'ишь', 'ете', 'ите', 'ил', 'ыл',
-            'ет', 'ит', 'ут', 'ют', 'ат', 'ят', 'ти', 'чь',
-            // superlative
-            'ейше', 'ейш',
-        ];
-        usort($endings, static function ($a, $b) use ($charset) {
-            return mb_strlen($b, $charset) <=> mb_strlen($a, $charset);
-        });
-        foreach ($endings as $ending) {
+        if (self::$russianEndings === null) {
+            $endings = [
+                // adjective
+                'ими', 'йми', 'его', 'ого', 'ему', 'ому', 'ее', 'ие', 'ые', 'ое', 'ей', 'ий', 'ый', 'ой',
+                'ем', 'им', 'ым', 'ом', 'их', 'ых', 'ую', 'юю', 'ая', 'яя', 'ою', 'ею',
+                // noun
+                'иями', 'ями', 'ами', 'ией', 'иям', 'ием', 'иях', 'ию', 'ью', 'ия', 'ья',
+                'ев', 'ов', 'ье', 'а', 'е', 'и', 'й', 'ям', 'ем', 'ам', 'ом', 'о', 'у', 'ах', 'ях',
+                'ы', 'ь', 'ю', 'я',
+                // verb (common conjugation/infinitive tails)
+                'уей', 'ать', 'ять', 'еть', 'ить', 'уть', 'ыть', 'ешь', 'ишь', 'ете', 'ите', 'ил', 'ыл',
+                'ет', 'ит', 'ут', 'ют', 'ат', 'ят', 'ти', 'чь',
+                // superlative
+                'ейше', 'ейш',
+            ];
+            usort($endings, static function ($a, $b) use ($charset) {
+                return mb_strlen($b, $charset) <=> mb_strlen($a, $charset);
+            });
+            self::$russianEndings = $endings;
+        }
+        foreach (self::$russianEndings as $ending) {
             $endingLength = mb_strlen($ending, $charset);
             if ($endingLength >= $length || mb_substr($word, -$endingLength, null, $charset) !== $ending) {
                 continue;

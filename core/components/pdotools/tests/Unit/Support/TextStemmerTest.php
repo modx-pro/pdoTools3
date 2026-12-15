@@ -69,6 +69,21 @@ class TextStemmerTest extends TestCase
         $this->assertSame('машин', $noun);
     }
 
+    public function testTokensPostStemStopWordsAndPunctuation(): void
+    {
+        // Stop check runs again after stemming: having→have (stop).
+        $this->assertSame(['cat'], TextStemmer::tokens('having cats', true));
+        // A custom stop word given as a stem stops its surface forms.
+        $this->assertSame([], TextStemmer::tokens('машины', true, 3, ['машин' => true]));
+        // ё/е spellings hit the same stop entries.
+        $this->assertSame(['машина'], TextStemmer::tokens('еще машина', false));
+        $this->assertSame(['машина'], TextStemmer::tokens('ещё машина', false));
+        // Punctuation-only values tokenize to nothing.
+        $this->assertSame([], TextStemmer::tokens('!!! ---', false));
+        // Digit-bearing words are never stemmed, guard lives in stemWord too.
+        $this->assertSame('test123s', TextStemmer::stemWord('test123s'));
+    }
+
     public function testStemTokensIntersectOnSharedStem(): void
     {
         $source = TextStemmer::tokens('красные машины', true);

@@ -56,12 +56,19 @@ $return = strtolower(is_scalar($return) ? (string)$return : 'chunks');
 $charset = (string)$modx->getOption('modx_charset', null, 'UTF-8');
 // #200: text comparison modes for textual TVs (see header). Unknown
 // modes fall back to whole-value comparison.
-$textMode = strtolower(trim((string)($textMode ?? 'off')));
-if (!in_array($textMode, ['off', 'words', 'stem'], true)) {
+$textModeProvided = $textMode ?? 'off';
+$textMode = is_scalar($textModeProvided) ? strtolower(trim((string)$textModeProvided)) : 'off';
+$textModeInvalid = in_array($textMode, ['off', 'words', 'stem'], true)
+    ? null
+    : (is_scalar($textModeProvided) ? (string)$textModeProvided : 'array');
+if ($textModeInvalid !== null) {
     $textMode = 'off';
 }
 $textMinLength = isset($textMinLength) && is_numeric($textMinLength) ? max(1, (int)$textMinLength) : 3;
-$textStopWordsRaw = (string)($scriptProperties['textStopWords'] ?? '');
+$textStopWordsRawValue = $scriptProperties['textStopWords'] ?? '';
+$textStopWordsRaw = is_array($textStopWordsRawValue)
+    ? implode(',', array_filter($textStopWordsRawValue, 'is_scalar'))
+    : (is_scalar($textStopWordsRawValue) ? (string)$textStopWordsRawValue : '');
 $textStopWords = [];
 foreach (explode(',', $textStopWordsRaw) as $stopWord) {
     $stopWord = trim(mb_strtolower($stopWord, $charset));
@@ -109,6 +116,9 @@ $modx->services['pdotools_config'] = $scriptProperties;
 /** @var Fetch $pdoFetch */
 $pdoFetch = $modx->services->get(Fetch::class);
 $pdoFetch->addTime('pdoTools loaded');
+if ($textModeInvalid !== null) {
+    $pdoFetch->addTime('pdoRelated: unknown textMode "' . $textModeInvalid . '" — falling back to off');
+}
 if ($return === 'tpl') {
     $pdoFetch->warnDeprecatedAlias('tpl', 'chunks', 'pdoRelated');
 }
@@ -174,6 +184,7 @@ $resource = ($id == ($modx->resource->id ?? 0) && $modx->resource)
     : $modx->getObject(modResource::class, $id);
 
 $sourceValues = [];
+$sourceSurfaceTokens = [];
 $tvIsNumeric = [];
 $tvIsTextual = [];
 $sourceParent = 0;
@@ -195,6 +206,22 @@ if ($resource) {
         $tvIsTextual[$tvName] = $textMode !== 'off' && !$isNumeric
             && in_array($tvType, ['textfield', 'textarea', 'richtext'], true);
         $sourceValues[$tvName] = $normalizedSet($resource->getTVValue($tvName), $isNumeric, $tvIsTextual[$tvName]);
+        if ($tvIsTextual[$tvName] && $textMode === 'stem') {
+            // #200 review: pool patterns also need the surface
+            // forms — a stem is not always a substring of its
+            // source word (filing→file, happy→happi).
+            $surface = [];
+            foreach ($splitValues($resource->getTVValue($tvName)) as $single) {
+                $normalizedSingle = $normalizeValue($single, false);
+                if ($normalizedSingle === null) {
+                    continue;
+                }
+                foreach (TextStemmer::tokens($normalizedSingle, false, $textMinLength, $textStopWords, $charset) as $surfaceToken) {
+                    $surface[$surfaceToken] = true;
+                }
+            }
+            $sourceSurfaceTokens[$tvName] = array_keys($surface);
+        }
     }
 }
 
@@ -245,9 +272,27 @@ if ($resource) {
     // addTVFilters understands symbolic operators only: '==' maps
     // to LIKE, so the explicit %...% gives the substring superset.
     $tvFilterGroups = [];
+    $maxPoolPatterns = 100;
     foreach ($sourceValues as $tvName => $sourceSet) {
         $patternValues = array_keys($sourceSet);
-        if (!empty($tvIsTextual[$tvName]) && count($patternValues) > 100) {
+        if (!empty($tvIsTextual[$tvName]) && $textMode === 'stem') {
+            // #200 review: pool by surface forms and stems (plus
+            // stem-minus-last-char prefixes): a stem is not always
+            // a substring of its source word (filing→file,
+            // happy→happi, ponies→poni), so stem-only patterns
+            // would lose even identical candidates before recount.
+            $patternValues = array_values(array_unique(array_merge(
+                $patternValues,
+                $sourceSurfaceTokens[$tvName] ?? []
+            )));
+            foreach (array_keys($sourceSet) as $stemValue) {
+                if (mb_strlen($stemValue, $charset) > 3) {
+                    $patternValues[] = mb_substr($stemValue, 0, -1, $charset);
+                }
+            }
+            $patternValues = array_values(array_unique($patternValues));
+        }
+        if (!empty($tvIsTextual[$tvName]) && count($patternValues) > $maxPoolPatterns) {
             // #200 pool strategy: frequent/short tokens would flood
             // the pool (poolLimit) before the recount can judge, so
             // cap the LIKE patterns per textual TV at the 100
@@ -257,7 +302,7 @@ if ($resource) {
 
                 return $byLength !== 0 ? $byLength : strcmp($a, $b);
             });
-            $patternValues = array_slice($patternValues, 0, 100);
+            $patternValues = array_slice($patternValues, 0, $maxPoolPatterns);
         }
         foreach ($patternValues as $normalizedValue) {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $normalizedValue);

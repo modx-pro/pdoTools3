@@ -247,6 +247,13 @@ class SnippetPdoRelatedTest extends ModxTestCase
             $this->setTvValue($tv, (int)$testExact->get('id'), 'testing');
             $this->setTvValue($tv, (int)$tester->get('id'), 'tester');
 
+            $fileSource = $make('RelFileSource200');
+            $fileExact = $make('RelFileExact200');
+            $fileCand = $make('RelFileCand200');
+            $this->setTvValue($tv, (int)$fileSource->get('id'), 'filing');
+            $this->setTvValue($tv, (int)$fileExact->get('id'), 'filing');
+            $this->setTvValue($tv, (int)$fileCand->get('id'), 'file');
+
             self::$modx->cacheManager->clearCache();
             self::$modx->getContext('web')->prepare(true);
 
@@ -287,6 +294,12 @@ class SnippetPdoRelatedTest extends ModxTestCase
             $this->assertSame(['RelCatExact200' => 1], $cat);
             $testing = $byTitle($run((int)$testSource->get('id'), ['textMode' => 'stem']));
             $this->assertSame(['RelTestExact200' => 1], $testing);
+
+            // Pool recall: stem file is not a substring of filing,
+            // so surface forms must pool the identical candidate.
+            $filing = $byTitle($run((int)$fileSource->get('id'), ['textMode' => 'stem']));
+            $this->assertSame(1, $filing['RelFileExact200'] ?? null);
+            $this->assertSame(1, $filing['RelFileCand200'] ?? null);
         } finally {
             foreach (array_reverse($made) as $resource) {
                 $resource->remove();

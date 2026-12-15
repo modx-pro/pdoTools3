@@ -222,7 +222,7 @@ $_lang['pdotools_prop_byParent'] = 'Count a shared parent as one match as well.'
 $_lang['pdotools_prop_minMatches'] = 'Minimal number of matches for a candidate to be included.';
 $_lang['pdotools_prop_poolLimit'] = 'Maximal number of candidates fetched before counting/sorting (per pool: by TVs and by parent). 0 means unlimited.';
 $_lang['pdotools_prop_sameClass'] = 'Restrict candidates to the source resource class.';
-$_lang['pdotools_prop_textMode'] = 'off: compare whole TV values (default). words: textual TVs (textfield/textarea/richtext) are compared word by word. stem: like words, but words are light-stemmed (own RU/EN rules, language by token script).';
+$_lang['pdotools_prop_textMode'] = 'off: compare whole TV values (default). words: textual TVs (textfield/textarea/richtext) are compared word by word. stem: like words, but words are light-stemmed (own RU/EN rules, language by token script). Pool LIKE patterns per textual TV are capped at the 100 longest tokens.';
 $_lang['pdotools_prop_textMinLength'] = 'Minimal word length for splitting textual TV values in words/stem modes. Shorter words are ignored.';
 $_lang['pdotools_prop_textStopWords'] = 'Comma-separated extra stop words ignored in words/stem modes (on top of the built-in RU/EN lists).';
 
