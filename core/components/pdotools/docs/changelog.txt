@@ -5,6 +5,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [3.1.2-pl] - 2026-12-15
+
 ### Added
 
 - [#147] [pdoCalendar] New snippet grouping resources by their event date (a TV via `&dateTv`, or a resource field via `&dateField` when `&dateTv` is empty or names an unknown TV) into days for three modes: a month with prev/next navigation placeholders (`calPrev`/`calNext` preserve other GET parameters, `calTitle` is culture-aware), upcoming events, and an explicit range. Dates are normalized (timestamps and readable strings alike, server timezone), unreadable dates are skipped and counted in the log, multi-day events (`&endDateTv`) appear on every day of their span, `&showEmptyDays` renders empty days for calendar grids, and `return=data` yields the `[Y-m-d => rows]` tree. Call it uncached (`[[!pdoCalendar]]`) since month mode reads `$_GET`.
