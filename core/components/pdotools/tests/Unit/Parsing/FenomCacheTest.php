@@ -21,6 +21,18 @@ class FenomCacheTest extends TestCase
         }
     }
 
+    private function makeFileFenom(string $cachePath, string $root): Fenom
+    {
+        $tools = new CoreTools($this->modx, ['useFenom' => true]);
+        $tools->config([
+            'useFenomCache' => true,
+            'cachePath' => $cachePath,
+            'elementsPath' => $root,
+        ]);
+
+        return new Fenom($this->modx, $tools);
+    }
+
     public function testUseFenomCacheWritesAndReloadsCompileFile(): void
     {
         // Absolute cachePaths are used as given (#96); this one sits under MODX_CORE_PATH.
@@ -267,5 +279,166 @@ class FenomCacheTest extends TestCase
         $fenom = new Fenom($this->modx, $tools);
         $this->assertSame('42', $fenom->process('{var $x = 42}{$x}'));
         $this->assertSame([], glob(rtrim($fenom->getCompileDir(null), '/') . '/*.php') ?: []);
+    }
+
+    public function testFileTemplatesFromDifferentRootsDoNotShareCompileFile(): void
+    {
+        // #206: fresh Fenom instances (cross-process simulation)
+        // with different elementsPath roots and equal source mtimes
+        // must not reuse each other's compiled file for the same
+        // file: name.
+        $base = sys_get_temp_dir() . '/pdotools206-' . uniqid('', true);
+        $rootA = $base . '/a';
+        $rootB = $base . '/b';
+        $cachePath = $base . '/cache';
+        $this->ensureCompileDir($rootA);
+        $this->ensureCompileDir($rootB);
+        file_put_contents($rootA . '/item206.tpl', 'ROOT_A-{$x}');
+        file_put_contents($rootB . '/item206.tpl', 'ROOT_B-{$x}');
+        touch($rootA . '/item206.tpl', 1700000000);
+        touch($rootB . '/item206.tpl', 1700000000);
+        clearstatcache();
+
+        try {
+            $include = "{include 'file:item206.tpl'}";
+            $this->assertSame('ROOT_A-1', $this->makeFileFenom($cachePath, $rootA)->process($include, ['x' => '1']));
+            $this->assertSame('ROOT_B-1', $this->makeFileFenom($cachePath, $rootB)->process($include, ['x' => '1']));
+            $this->assertSame('ROOT_A-1', $this->makeFileFenom($cachePath, $rootA)->process($include, ['x' => '1']));
+            $nameA = $this->makeFileFenom($cachePath, $rootA)->getCompileName('file:item206.tpl');
+            $this->assertNotSame($nameA, $this->makeFileFenom($cachePath, $rootB)->getCompileName('file:item206.tpl'));
+            $this->assertSame($nameA, $this->makeFileFenom($cachePath, $rootA)->getCompileName('file:item206.tpl'));
+        } finally {
+            foreach (glob($cachePath . '/file/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($cachePath . '/file');
+            @rmdir($cachePath);
+            @unlink($rootA . '/item206.tpl');
+            @unlink($rootB . '/item206.tpl');
+            @rmdir($rootA);
+            @rmdir($rootB);
+            @rmdir($base);
+        }
+    }
+
+    public function testFileTemplateRecompilesWhenCompiledFileIsInvalid(): void
+    {
+        // #206: vendor _load() throws "failed to store cache" when
+        // a compiled file exists but the source changed; the
+        // wrapper recompiles instead of degrading to raw content.
+        $base = sys_get_temp_dir() . '/pdotools206b-' . uniqid('', true);
+        $root = $base . '/root';
+        $cachePath = $base . '/cache';
+        $this->ensureCompileDir($root);
+        $sourceFile = $root . '/item206b.tpl';
+        file_put_contents($sourceFile, 'V1-{$x}');
+        touch($sourceFile, 1700000000);
+        clearstatcache();
+
+        try {
+            $include = "{include 'file:item206b.tpl'}";
+            $this->assertSame('V1-1', $this->makeFileFenom($cachePath, $root)->process($include, ['x' => '1']));
+
+            file_put_contents($sourceFile, 'V2-{$x}');
+            touch($sourceFile, time() + 2);
+            clearstatcache();
+            $this->assertSame('V2-1', $this->makeFileFenom($cachePath, $root)->process($include, ['x' => '1']));
+        } finally {
+            foreach (glob($cachePath . '/file/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($cachePath . '/file');
+            @rmdir($cachePath);
+            @unlink($sourceFile);
+            @rmdir($root);
+            @rmdir($base);
+        }
+    }
+
+    public function testLoadRethrowsNonStoreCompileExceptions(): void
+    {
+        // #206 (Codecov follow-up): a CompileException that is not
+        // the vendor store-cache failure (here: the compile write
+        // fails) propagates from _load() untouched — the recompile
+        // catch is message-scoped.
+        $base = sys_get_temp_dir() . '/pdotools206c-' . uniqid('', true);
+        $root = $base . '/root';
+        $blocker = $base . '/blocker';
+        $this->ensureCompileDir($root);
+        file_put_contents($root . '/item206.tpl', 'X-{$x}');
+        file_put_contents($blocker, 'x');
+
+        try {
+            $fenom = $this->makeFileFenom($base . '/cache', $root);
+            $compileDir = new \ReflectionProperty(\Fenom::class, '_compile_dir');
+            $compileDir->setAccessible(true);
+            $compileDir->setValue($fenom, $blocker);
+            $load = new \ReflectionMethod(Fenom::class, '_load');
+            $load->setAccessible(true);
+            // The vendor write failure also raises a PHP warning;
+            // swallow just that one (failOnWarning would trip on it).
+            set_error_handler(static function (int $severity, string $message): bool {
+                return $severity === E_WARNING && str_contains($message, 'file_put_contents');
+            });
+            try {
+                try {
+                    $load->invoke($fenom, 'file:item206.tpl', 0);
+                    $this->fail('Expected a CompileException for the unwritable compile dir');
+                } catch (\Fenom\Error\CompileException $e) {
+                    $this->assertStringContainsString("Can't to write", $e->getMessage());
+                }
+            } finally {
+                restore_error_handler();
+            }
+        } finally {
+            @unlink($blocker);
+            @unlink($root . '/item206.tpl');
+            @rmdir($root);
+            @rmdir($base);
+        }
+    }
+
+    public function testCompileNameFallsBackWithoutOurFileProvider(): void
+    {
+        // #206 (Codecov follow-up): without our File provider (not
+        // registered at all, or replaced by a foreign provider) the
+        // compile name stays the plain vendor one.
+        $base = sys_get_temp_dir() . '/pdotools206d-' . uniqid('', true);
+        $root = $base . '/root';
+        $cachePath = $base . '/cache';
+        $this->ensureCompileDir($root);
+
+        try {
+            $tools = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools->config([
+                'useFenomCache' => true,
+                'cachePath' => $cachePath,
+                'elementsPath' => $root,
+            ]);
+            $fenom = new Fenom($this->modx, $tools);
+            $parentName = (string)(new \ReflectionMethod(\Fenom::class, 'getCompileName'))
+                ->invoke($fenom, 'file:item206.tpl', 0);
+
+            $fenom->addProvider(
+                'file',
+                new \ModxPro\PdoTools\Parsing\Fenom\Providers\Chunk($this->modx, $tools)
+            );
+            $this->assertSame($parentName, $fenom->getCompileName('file:item206.tpl'));
+
+            $providers = new \ReflectionProperty(\Fenom::class, '_providers');
+            $providers->setAccessible(true);
+            $all = $providers->getValue($fenom);
+            unset($all['file']);
+            $providers->setValue($fenom, $all);
+            $this->assertSame($parentName, $fenom->getCompileName('file:item206.tpl'));
+        } finally {
+            foreach (glob($cachePath . '/file/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($cachePath . '/file');
+            @rmdir($cachePath);
+            @rmdir($root);
+            @rmdir($base);
+        }
     }
 }
