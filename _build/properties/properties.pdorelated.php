@@ -31,6 +31,23 @@ $tmp = [
         'type' => 'numberfield',
         'value' => 500,
     ],
+    'textMode' => [
+        'type' => 'list',
+        'options' => [
+            ['text' => 'off', 'value' => 'off'],
+            ['text' => 'words', 'value' => 'words'],
+            ['text' => 'stem', 'value' => 'stem'],
+        ],
+        'value' => 'off',
+    ],
+    'textMinLength' => [
+        'type' => 'numberfield',
+        'value' => 3,
+    ],
+    'textStopWords' => [
+        'type' => 'textfield',
+        'value' => '',
+    ],
     'sameClass' => [
         'type' => 'combo-boolean',
         'value' => true,
