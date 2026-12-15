@@ -210,6 +210,11 @@ class FenomErrorLogTest extends TestCase
         $logged = (string)$this->modx->logs[0]['message'];
         $this->assertStringContainsString('compile error in file:core/elements/chunks/item.tpl', $logged);
         $this->assertStringNotContainsString('chunk file:', $logged);
+        $firstLine = explode("\n", $logged)[0];
+        $this->assertStringContainsString(
+            'compile error in file:core/elements/chunks/item.tpl line 1:',
+            $firstLine
+        );
     }
 
     public function testSaveOnErrorsListsSourceDump(): void

@@ -153,6 +153,37 @@ class ErrorLogTest extends TestCase
         $this->assertStringContainsString('{ignore}', $message);
     }
 
+    public function testFormatUsesWrapperLineForMismatchedClosingTag(): void
+    {
+        // The inner message mentions the opened line first; the
+        // vendor wrapper suffix carries the actual error line.
+        $content = implode("\n", ['{if $x}', 'a', 'b', 'c', 'd', 'e', '{/f}']);
+        $e = new Exception(
+            "Unexpected closing of the tag 'f' (expecting 'if', opened in line 3) "
+            . "in hashX line 7, near '{/f}' <- there"
+        );
+        $message = ErrorLog::format($e, 'hashX', $content, 'chunk:tpl.bad (#3)', 'compile');
+
+        $lines = explode("\n", $message);
+        $this->assertStringContainsString("line 7: Unexpected closing of the tag 'f'", $lines[0]);
+        $this->assertStringContainsString("\n  > 7:", $message);
+    }
+
+    public function testFormatCapsLongReasonAndFallsBackToClassName(): void
+    {
+        $e = new Exception(str_repeat('x', 250) . ' in hashY line 1');
+        $message = ErrorLog::format($e, 'hashY', 'content', 'inline', 'compile');
+        $firstLine = explode("\n", $message)[0];
+        $this->assertStringContainsString(str_repeat('x', 200) . '…', $firstLine);
+        $this->assertStringNotContainsString(str_repeat('x', 201), $firstLine);
+
+        $empty = ErrorLog::format(new Exception(''), 'hashY', 'content', 'inline', 'compile');
+        $this->assertSame(
+            '[pdoTools][Fenom] compile error in inline: Exception',
+            explode("\n", $empty)[0]
+        );
+    }
+
     public function testFormatSkipsResourceLineWhenLabelIsResource(): void
     {
         $e = new Exception('syntax error near token');
