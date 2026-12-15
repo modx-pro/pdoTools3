@@ -106,6 +106,8 @@ class TextStemmerTest extends TestCase
         $this->assertSame('да', TextStemmer::stemWord('да'));
         $this->assertSame('впр', TextStemmer::stemWord('впр'));
         $this->assertSame('ател', TextStemmer::stemWord('ателье'));
+        // Ending strip leaves a trailing soft sign for the cleanup step.
+        $this->assertSame('ател', TextStemmer::stemWord('атели'));
         $this->assertSame('длин', TextStemmer::stemWord('длинный'));
     }
 
