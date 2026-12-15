@@ -5,7 +5,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
-## [3.1.2-pl] - 2026-12-15
+## [3.2.0-pl] - 2026-12-15
 
 ### Added
 
