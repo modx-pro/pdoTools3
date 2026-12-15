@@ -52,6 +52,22 @@ class ParserMaskTagsTest extends TestCase
         $this->assertSame($tag . ' mid ' . $tag, $content);
     }
 
+    public function testNestedCallSkipsFenomPass(): void
+    {
+        // #203: the parent parser re-enters processElementTags()
+        // for inner tag content (no [[ ]] wrapper); a second Fenom
+        // pass there would consume {$...} from tag parameters.
+        // Simulate the nested call by pre-setting the depth counter.
+        $parser = $this->parser();
+        $depth = new \ReflectionProperty(Parser::class, 'fenomPagePassDepth');
+        $depth->setValue($parser, 1);
+
+        $content = '@INLINE {$pagetitle};';
+        $parser->processElementTags('[[!snippet]]', $content, true);
+
+        $this->assertSame('@INLINE {$pagetitle};', $content);
+    }
+
     public function testPlainTagsAreUntouched(): void
     {
         $content = 'A [[+foo203]] B {$user203} C';
