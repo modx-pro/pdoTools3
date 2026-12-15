@@ -80,6 +80,33 @@ class ParserMaskTagsTest extends TestCase
         $this->assertStringNotContainsString('pdotools_masked_tag_', $content);
     }
 
+    public function testContentWithoutFenomSyntaxSkipsMasking(): void
+    {
+        // No Fenom syntax anywhere: masking is skipped entirely
+        // (maskFenomSyntaxTags early return), content unchanged.
+        $content = 'A [[+foo203]] B plain203 C';
+
+        $this->parser()->processElementTags('', $content, true);
+
+        $this->assertSame('A [[+foo203]] B plain203 C', $content);
+    }
+
+    public function testMaskKeyCollisionWithLiteralContent(): void
+    {
+        // A literal mask key already present in the content forces
+        // the suffixed key; the literal text itself must survive
+        // masking/restore untouched.
+        $tag = '[[!snippet? &tpl=`@INLINE {$pagetitle};`]]';
+        $key = 'pdotools_masked_tag_' . md5($tag);
+        $content = 'X ' . $key . ' ' . $tag . ' Y {$user203}';
+
+        $this->parser()->processElementTags('', $content, true);
+
+        $this->assertStringContainsString($key . ' ' . $tag, $content);
+        $this->assertStringContainsString('Y U203', $content);
+        $this->assertStringNotContainsString($key . '_1', $content);
+    }
+
     public function testPlainTagsAreUntouched(): void
     {
         $content = 'A [[+foo203]] B {$user203} C';
