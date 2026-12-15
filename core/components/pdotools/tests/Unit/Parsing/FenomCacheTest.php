@@ -186,6 +186,72 @@ class FenomCacheTest extends TestCase
         }
     }
 
+    public function testUnwritableCompileDirDegradesToRawContent(): void
+    {
+        // #205: a compile directory that cannot be created/written
+        // (here: a path under a regular file) must not fatal the
+        // Fenom construction; process() degrades to raw content
+        // and logs the failure once per path.
+        $base = sys_get_temp_dir() . '/pdotools205-' . uniqid('', true);
+        mkdir($base, 0777, true);
+        $blocker = $base . '/blocker';
+        file_put_contents($blocker, 'x');
+
+        try {
+            $tools = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools->config(['useFenomCache' => true, 'cachePath' => $blocker . '/cache']);
+            $fenom = new Fenom($this->modx, $tools);
+
+            $chunk = [
+                'content' => 'Hello {$x}!',
+                'binding' => 'modchunk',
+                'origin' => '',
+                'id' => 205,
+                'name' => 'tpl.unwritable.205',
+                'elementName' => 'tpl.unwritable.205',
+            ];
+            $this->assertSame('Hello {$x}!', $fenom->process($chunk, ['x' => 'A']));
+
+            $errors = array_values(array_filter(
+                $this->modx->logs,
+                static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_ERROR
+                    && str_contains((string)($l['message'] ?? ''), 'compile directory')
+            ));
+            $this->assertCount(1, $errors);
+
+            // Second call stays raw and does not re-log.
+            $this->assertSame('Hello {$x}!', $fenom->process($chunk, ['x' => 'A']));
+            $errors = array_values(array_filter(
+                $this->modx->logs,
+                static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_ERROR
+                    && str_contains((string)($l['message'] ?? ''), 'compile directory')
+            ));
+            $this->assertCount(1, $errors);
+
+            // Retrying the same bad path exercises the dedup
+            // registries themselves (mkdir log + parent-throw log).
+            $fenom->setCompileDir($blocker . '/cache/file');
+            $mkdirLogs = array_filter(
+                $this->modx->logs,
+                static fn(array $l): bool => str_contains((string)($l['message'] ?? ''), 'was not created')
+            );
+            $this->assertCount(1, $mkdirLogs);
+            $errors = array_values(array_filter(
+                $this->modx->logs,
+                static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_ERROR
+                    && str_contains((string)($l['message'] ?? ''), 'compile directory')
+            ));
+            $this->assertCount(1, $errors);
+
+            // Recovery: a writable directory re-enables rendering.
+            $fenom->setCompileDir($base . '/good');
+            $this->assertSame('Hello A!', $fenom->process($chunk, ['x' => 'A']));
+        } finally {
+            @unlink($blocker);
+            @rmdir($base);
+        }
+    }
+
     public function testUseFenomCacheOffWritesNoCompileFile(): void
     {
         $cachePath = rtrim(MODX_CORE_PATH, '/') . '/cache/pdotools-filecache';

@@ -27,6 +27,10 @@ class Fenom extends \Fenom
     private $compileDirCustomized = false;
     /** @var array<string, bool> Chunk names whose compile error was already logged (#196) */
     private $compileErrorNotified = [];
+    /** @var bool Compile directory is unavailable; process() degrades to raw content (#205) */
+    private $compileDirFailed = false;
+    /** @var array<string, bool> Compile-dir paths already reported (#205) */
+    private $compileDirErrorNotified = [];
 
     /**
      * Fenom constructor.
@@ -105,6 +109,11 @@ class Fenom extends \Fenom
         $content = is_array($chunk)
             ? trim($chunk['content'])
             : trim($chunk);
+        if ($this->compileDirFailed) {
+            // #205: no writable compile directory — degrade to raw
+            // content like a compile error (#196), never fatal.
+            return $content;
+        }
         if (empty($this->pdoTools->config('useFenom')) || !preg_match($this->pdoTools->config('fenomSyntax'), $content)) {
             return $content;
         }
@@ -223,11 +232,14 @@ class Fenom extends \Fenom
     }
 
     /**
-     * Set compile directory
+     * Set compile directory.
+     *
+     * #205: never throws for an unwritable directory — the failure
+     * is logged once per path, the previous compile directory is
+     * kept, and process() degrades to raw content while
+     * isCompileDirFailed() is true.
      *
      * @param string $dir directory to store compiled templates in
-     *
-     * @throws LogicException
      */
     public function setCompileDir(string $dir): static
     {
@@ -243,10 +255,31 @@ class Fenom extends \Fenom
             $path = MODX_CORE_PATH . ($relative === '' ? '' : $relative . '/');
         }
         if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
-            $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
+            if (!isset($this->compileDirErrorNotified['mkdir:' . $path])) {
+                $this->compileDirErrorNotified['mkdir:' . $path] = true;
+                $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
+            }
         }
 
-        $result = parent::setCompileDir($path);
+        try {
+            $result = parent::setCompileDir($path);
+        } catch (\LogicException $e) {
+            // #205: an unwritable compile directory (e.g. an absolute
+            // cachePath created by another user) must not fatal the
+            // whole request. Log once per path and degrade:
+            // process() returns raw content while this flag is set.
+            $this->compileDirFailed = true;
+            if (!isset($this->compileDirErrorNotified['throw:' . $path])) {
+                $this->compileDirErrorNotified['throw:' . $path] = true;
+                $message = '[pdoTools][Fenom] compile directory "' . $path . '" is not writable; '
+                    . 'Fenom disabled for this request (' . $e->getMessage() . ')';
+                $this->modx->log(modX::LOG_LEVEL_ERROR, $message);
+                $this->pdoTools->addTime($message);
+            }
+
+            return $this;
+        }
+        $this->compileDirFailed = false;
         // Keep the stripped path for getCompileDir()/change detection;
         // computed from the resolved absolute path so outside-core
         // locations stay absolute-derived (just slash-trimmed).
@@ -283,6 +316,17 @@ class Fenom extends \Fenom
     public function isCompileDirCustomized()
     {
         return $this->compileDirCustomized;
+    }
+
+    /**
+     * Whether the compile directory is unavailable and process()
+     * degrades to raw content (#205).
+     *
+     * @return bool
+     */
+    public function isCompileDirFailed()
+    {
+        return $this->compileDirFailed;
     }
 
     /**
