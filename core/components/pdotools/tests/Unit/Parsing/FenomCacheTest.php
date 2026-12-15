@@ -268,4 +268,100 @@ class FenomCacheTest extends TestCase
         $this->assertSame('42', $fenom->process('{var $x = 42}{$x}'));
         $this->assertSame([], glob(rtrim($fenom->getCompileDir(null), '/') . '/*.php') ?: []);
     }
+
+    public function testFileTemplatesFromDifferentRootsDoNotShareCompileFile(): void
+    {
+        // #206: fresh Fenom instances (cross-process simulation)
+        // with different elementsPath roots and equal source mtimes
+        // must not reuse each other's compiled file for the same
+        // file: name.
+        $base = sys_get_temp_dir() . '/pdotools206-' . uniqid('', true);
+        $rootA = $base . '/a';
+        $rootB = $base . '/b';
+        $cachePath = $base . '/cache';
+        $this->ensureCompileDir($rootA);
+        $this->ensureCompileDir($rootB);
+        file_put_contents($rootA . '/item206.tpl', 'ROOT_A-{$x}');
+        file_put_contents($rootB . '/item206.tpl', 'ROOT_B-{$x}');
+        touch($rootA . '/item206.tpl', 1700000000);
+        touch($rootB . '/item206.tpl', 1700000000);
+        clearstatcache();
+
+        $makeFenom = function (string $root) use ($cachePath): Fenom {
+            $tools = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools->config([
+                'useFenomCache' => true,
+                'cachePath' => $cachePath,
+                'elementsPath' => $root,
+            ]);
+
+            return new Fenom($this->modx, $tools);
+        };
+
+        try {
+            $include = "{include 'file:item206.tpl'}";
+            $this->assertSame('ROOT_A-1', $makeFenom($rootA)->process($include, ['x' => '1']));
+            $this->assertSame('ROOT_B-1', $makeFenom($rootB)->process($include, ['x' => '1']));
+            $this->assertSame('ROOT_A-1', $makeFenom($rootA)->process($include, ['x' => '1']));
+            $nameA = $makeFenom($rootA)->getCompileName('file:item206.tpl');
+            $this->assertNotSame($nameA, $makeFenom($rootB)->getCompileName('file:item206.tpl'));
+            $this->assertSame($nameA, $makeFenom($rootA)->getCompileName('file:item206.tpl'));
+        } finally {
+            foreach (glob($cachePath . '/file/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($cachePath . '/file');
+            @rmdir($cachePath);
+            @unlink($rootA . '/item206.tpl');
+            @unlink($rootB . '/item206.tpl');
+            @rmdir($rootA);
+            @rmdir($rootB);
+            @rmdir($base);
+        }
+    }
+
+    public function testFileTemplateRecompilesWhenCompiledFileIsInvalid(): void
+    {
+        // #206: vendor _load() throws "failed to store cache" when
+        // a compiled file exists but the source changed; the
+        // wrapper recompiles instead of degrading to raw content.
+        $base = sys_get_temp_dir() . '/pdotools206b-' . uniqid('', true);
+        $root = $base . '/root';
+        $cachePath = $base . '/cache';
+        $this->ensureCompileDir($root);
+        $sourceFile = $root . '/item206b.tpl';
+        file_put_contents($sourceFile, 'V1-{$x}');
+        touch($sourceFile, 1700000000);
+        clearstatcache();
+
+        $makeFenom = function () use ($cachePath, $root): Fenom {
+            $tools = new CoreTools($this->modx, ['useFenom' => true]);
+            $tools->config([
+                'useFenomCache' => true,
+                'cachePath' => $cachePath,
+                'elementsPath' => $root,
+            ]);
+
+            return new Fenom($this->modx, $tools);
+        };
+
+        try {
+            $include = "{include 'file:item206b.tpl'}";
+            $this->assertSame('V1-1', $makeFenom()->process($include, ['x' => '1']));
+
+            file_put_contents($sourceFile, 'V2-{$x}');
+            touch($sourceFile, time() + 2);
+            clearstatcache();
+            $this->assertSame('V2-1', $makeFenom()->process($include, ['x' => '1']));
+        } finally {
+            foreach (glob($cachePath . '/file/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($cachePath . '/file');
+            @rmdir($cachePath);
+            @unlink($sourceFile);
+            @rmdir($root);
+            @rmdir($base);
+        }
+    }
 }

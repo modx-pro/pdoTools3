@@ -309,6 +309,75 @@ class Fenom extends \Fenom
     }
 
     /**
+     * Compiled template name with the file provider root mixed in
+     * (#206). The vendor name hashes only "NAME:options", so a fresh
+     * process created with a different elementsPath reused the
+     * compiled file of the previous root (stale content when the
+     * source mtimes matched). Per-root discriminator segments let
+     * both roots coexist in the compile directory; in-process
+     * provider resync (#44/#205) still flushes the memory store.
+     */
+    public function getCompileName(array|string $tpl, int $options = 0): string
+    {
+        $name = parent::getCompileName($tpl, $options);
+        $root = $this->fileTemplateRoot($tpl);
+        if ($root === null) {
+            return $name;
+        }
+        $discriminator = hash('crc32b', $root);
+
+        return substr($name, -4) === '.php'
+            ? substr($name, 0, -4) . '.' . $discriminator . '.php'
+            : $name . '.' . $discriminator;
+    }
+
+    /**
+     * #206: vendor _load() throws "failed to store cache" when a
+     * compiled file exists but is invalid (the source changed) and
+     * no fresh compile was requested. Recompile instead of failing
+     * the render; genuine compile/write failures keep throwing and
+     * degrade in process() as before (#196).
+     */
+    protected function _load(array|string $template, int $opts, ?\Fenom\Template $compiled = null): Render
+    {
+        try {
+            return parent::_load($template, $opts, $compiled);
+        } catch (\Fenom\Error\CompileException $e) {
+            if (strpos($e->getMessage(), 'failed to store cache') === false) {
+                throw $e;
+            }
+
+            return $this->compile($template, true, $opts);
+        }
+    }
+
+    /**
+     * Effective elementsPath of the file provider for file:
+     * templates, or null for other templates / missing provider.
+     *
+     * @param array|string $tpl
+     * @return string|null
+     */
+    private function fileTemplateRoot($tpl)
+    {
+        $name = is_array($tpl) ? ($tpl[0] ?? null) : $tpl;
+        if (!is_string($name) || strstr($name, ':', true) !== 'file') {
+            return null;
+        }
+        try {
+            $provider = $this->getProvider('file');
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (!$provider instanceof File) {
+            return null;
+        }
+        $root = rtrim((string)$provider->getElementsPath(), '/\\');
+
+        return $root === '' ? null : $root;
+    }
+
+    /**
      * Whether a pdoToolsOnFenomInit handler changed the compile dir (#44).
      *
      * @return bool
