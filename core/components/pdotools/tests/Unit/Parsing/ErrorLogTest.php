@@ -85,6 +85,11 @@ class ErrorLogTest extends TestCase
         $this->assertStringNotContainsString(' in ' . $hash . ' ', $message);
         $this->assertStringContainsString('> 6:', $message);
         $this->assertStringContainsString('{$limit}', $message);
+        // #208: the first line is the searchable one-line summary,
+        // detail lines carry the continuation prefix.
+        $lines = explode("\n", $message);
+        $this->assertStringContainsString("line 6: Unexpected token '+' in expression", $lines[0]);
+        $this->assertStringContainsString("\n  cache name: " . $hash, $message);
     }
 
     public function testFormatAddsResourceLineAndSourceDump(): void
@@ -111,6 +116,41 @@ class ErrorLogTest extends TestCase
         $this->assertStringContainsString('resource:#42 (web:catalog/item)', $message);
         $this->assertStringContainsString('source dump: core/cache/pdotools/error/' . $hash, $message);
         $this->assertStringContainsString('{$limit}', $message);
+    }
+
+    public function testFormatRuntimeFirstLineHasReasonWithoutLine(): void
+    {
+        // #208: runtime messages carry no template line, so the
+        // summary omits the segment instead of printing line 0.
+        $e = new Exception(
+            'unhandled exception in the template `modchunk/7`: mb_strtoupper(): '
+            . 'Argument #1 ($string) must be of type string, array given'
+        );
+        $message = ErrorLog::format($e, 'modchunk/7', '{$x|upper}', 'chunk:tpl.runtime (#7)', 'runtime');
+
+        $lines = explode("\n", $message);
+        $this->assertSame(
+            '[pdoTools][Fenom] runtime error in chunk:tpl.runtime (#7): '
+            . 'mb_strtoupper(): Argument #1 ($string) must be of type string, array given',
+            $lines[0]
+        );
+        $this->assertStringContainsString("\n  cache name: modchunk/7", $message);
+    }
+
+    public function testFormatAddsIgnoreHintForJsNearToken(): void
+    {
+        // #208: a JS-style near token ({m[) gets the {ignore}
+        // advice even without <script>/function( in the content;
+        // genuine Fenom syntax errors (near {var) do not.
+        $e = new Exception("Unexpected tag 'm' in abc123 line 1, near '{m[' <- there");
+        $message = ErrorLog::format($e, 'abc123', "{m['x']}", 'chunk:js (#1)', 'compile');
+
+        $lines = explode("\n", $message);
+        $this->assertSame(
+            "[pdoTools][Fenom] compile error in chunk:js (#1) line 1: Unexpected tag 'm'",
+            $lines[0]
+        );
+        $this->assertStringContainsString('{ignore}', $message);
     }
 
     public function testFormatSkipsResourceLineWhenLabelIsResource(): void
