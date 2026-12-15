@@ -18,6 +18,8 @@ class Parser extends modParser
     protected $pdoTools;
     /**  @var array */
     public $ignores = [];
+    /** @var int Nesting depth of processElementTags() calls (#203) */
+    private $fenomPagePassDepth = 0;
 
     /**
      * @param modX $modx
@@ -56,7 +58,16 @@ class Parser extends modParser
         $tokens = array(),
         $depth = 0
     ) {
-        if (is_string($content) && $processUncacheable && !empty($this->pdoTools->config('useFenomParser'))) {
+        $fenomPassConditions = is_string($content) && $processUncacheable
+            && !empty($this->pdoTools->config('useFenomParser'));
+        // #203: the parent parser re-enters this method for inner
+        // tag content (without the [[ ]] wrapper), where a second
+        // Fenom pass would consume {$...} from tag parameters that
+        // masking no longer covers. The page pass therefore runs
+        // only on the outermost call.
+        $runFenomPass = $fenomPassConditions && $this->fenomPagePassDepth === 0;
+        $maskedTags = [];
+        if ($fenomPassConditions) {
             if (preg_match_all('#{ignore}(.*?){/ignore}#is', $content, $ignores)) {
                 foreach ($ignores[1] as $ignore) {
                     $key = 'ignore_' . md5($ignore);
@@ -64,18 +75,97 @@ class Parser extends modParser
                     $content = str_replace($ignore, $key, $content);
                 }
             }
-            $_processingUncacheable = $this->_processingUncacheable;
-            $this->_processingUncacheable = true;
-            $content = $this->pdoTools->getFenom()->process(
-                $this->fenomSourcePayload($content),
-                $this->modx->placeholders
-            );
-            $this->_processingUncacheable = $_processingUncacheable;
+            if ($runFenomPass) {
+                // {$...} inside MODX tag parameters belongs to the
+                // snippet call, not to this page-level Fenom pass.
+                // Mask matching tags for the duration of
+                // Fenom::process (restored right after, before the
+                // parent parser runs them), mirroring the {ignore}
+                // extraction above.
+                $maskedTags = $this->maskFenomSyntaxTags($content, $prefix, $suffix);
+            }
         }
 
-        return parent::processElementTags($parentTag, $content, $processUncacheable, $removeUnprocessed, $prefix,
-            $suffix, $tokens, $depth
-        );
+        $this->fenomPagePassDepth++;
+        try {
+            if ($runFenomPass) {
+                $_processingUncacheable = $this->_processingUncacheable;
+                $this->_processingUncacheable = true;
+                try {
+                    $content = $this->pdoTools->getFenom()->process(
+                        $this->fenomSourcePayload($content),
+                        $this->modx->placeholders
+                    );
+                } finally {
+                    $this->_processingUncacheable = $_processingUncacheable;
+                    if ($maskedTags !== []) {
+                        $content = strtr($content, $maskedTags);
+                    }
+                }
+            }
+
+            return parent::processElementTags($parentTag, $content, $processUncacheable, $removeUnprocessed, $prefix,
+                $suffix, $tokens, $depth
+            );
+        } finally {
+            $this->fenomPagePassDepth--;
+        }
+    }
+
+    /**
+     * Mask MODX tags containing Fenom syntax (#203).
+     *
+     * The page-level Fenom pass would otherwise consume `{$...}`
+     * inside tag parameters (e.g. a snippet `&tpl` argument) before
+     * the parent parser ever runs the tag. Tags are collected with
+     * the inherited collectElementTags() — the same matches the
+     * parent parser will execute — and only tags matching the
+     * Fenom syntax gate (plus `{*` comments and `{ $var}` forms the
+     * gate pattern misses) are masked, for the duration of that one
+     * Fenom::process() call. The caller restores them with strtr()
+     * right after the pass, before parent::processElementTags().
+     *
+     * @param string $content Page content, masked in place
+     * @param string $prefix
+     * @param string $suffix
+     * @return array<string, string> Mask key => original tag text
+     */
+    private function maskFenomSyntaxTags(&$content, $prefix = '[[', $suffix = ']]')
+    {
+        $fenomSyntax = (string)$this->pdoTools->config('fenomSyntax');
+        if ($fenomSyntax === '' || !preg_match($fenomSyntax, $content)) {
+            return [];
+        }
+
+        $matches = [];
+        $this->collectElementTags($content, $matches, $prefix, $suffix);
+
+        $masked = [];
+        foreach ($matches as $match) {
+            $tagText = $match[0];
+            if (!preg_match($fenomSyntax, $tagText)
+                && strpos($tagText, '{*') === false
+                && !preg_match('/\{\s+\$/', $tagText)
+            ) {
+                continue;
+            }
+            $key = 'pdotools_masked_tag_' . md5($tagText);
+            $keyCollisionCounter = 0;
+            while (strpos($content, $key) !== false && !isset($masked[$key])) {
+                $key .= '_' . (++$keyCollisionCounter);
+            }
+            $masked[$key] = $tagText;
+        }
+
+        if ($masked !== []) {
+            // Single-pass longest-match replacement: nested tags
+            // (an autonomous tag whose text also appears inside an
+            // outer tag) cannot corrupt each other. The map is
+            // key => tag text, so masking needs it flipped.
+            $content = strtr($content, array_flip($masked));
+        }
+
+        return $masked;
     }
 
     /**
