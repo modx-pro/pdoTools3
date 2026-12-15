@@ -232,11 +232,14 @@ class Fenom extends \Fenom
     }
 
     /**
-     * Set compile directory
+     * Set compile directory.
+     *
+     * #205: never throws for an unwritable directory — the failure
+     * is logged once per path, the previous compile directory is
+     * kept, and process() degrades to raw content while
+     * isCompileDirFailed() is true.
      *
      * @param string $dir directory to store compiled templates in
-     *
-     * @throws LogicException
      */
     public function setCompileDir(string $dir): static
     {
@@ -252,19 +255,22 @@ class Fenom extends \Fenom
             $path = MODX_CORE_PATH . ($relative === '' ? '' : $relative . '/');
         }
         if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
-            $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
+            if (!isset($this->compileDirErrorNotified['mkdir:' . $path])) {
+                $this->compileDirErrorNotified['mkdir:' . $path] = true;
+                $this->modx->log(xPDO::LOG_LEVEL_ERROR, sprintf('Directory "%s" was not created', $path));
+            }
         }
 
         try {
             $result = parent::setCompileDir($path);
-        } catch (\Throwable $e) {
+        } catch (\LogicException $e) {
             // #205: an unwritable compile directory (e.g. an absolute
             // cachePath created by another user) must not fatal the
             // whole request. Log once per path and degrade:
             // process() returns raw content while this flag is set.
             $this->compileDirFailed = true;
-            if (!isset($this->compileDirErrorNotified[$path])) {
-                $this->compileDirErrorNotified[$path] = true;
+            if (!isset($this->compileDirErrorNotified['throw:' . $path])) {
+                $this->compileDirErrorNotified['throw:' . $path] = true;
                 $message = '[pdoTools][Fenom] compile directory "' . $path . '" is not writable; '
                     . 'Fenom disabled for this request (' . $e->getMessage() . ')';
                 $this->modx->log(modX::LOG_LEVEL_ERROR, $message);
@@ -310,6 +316,17 @@ class Fenom extends \Fenom
     public function isCompileDirCustomized()
     {
         return $this->compileDirCustomized;
+    }
+
+    /**
+     * Whether the compile directory is unavailable and process()
+     * degrades to raw content (#205).
+     *
+     * @return bool
+     */
+    public function isCompileDirFailed()
+    {
+        return $this->compileDirFailed;
     }
 
     /**

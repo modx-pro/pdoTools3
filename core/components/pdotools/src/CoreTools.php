@@ -495,6 +495,20 @@ class CoreTools
      */
     public function getFenom()
     {
+        // #205: only compile-directory failures degrade; genuine
+        // initialization bugs in custom classes/handlers rethrow.
+        $isCompileDirFailure = static function (\Throwable $e): bool {
+            do {
+                $failureMessage = $e->getMessage();
+                if (stripos($failureMessage, 'not writable') !== false
+                    || stripos($failureMessage, 'Cache directory') !== false
+                ) {
+                    return true;
+                }
+            } while ($e = $e->getPrevious());
+
+            return false;
+        };
         try {
             if (!$this->modx->services->has('fenom')) {
                 // #82: same validation as the bootstrap factory.
@@ -509,22 +523,34 @@ class CoreTools
             // (#44). setCompileDir() is idempotent for an unchanged path.
             $fenom = $this->modx->services->get('fenom');
         } catch (\Throwable $e) {
+            if (!$isCompileDirFailure($e)) {
+                throw $e;
+            }
             // #205: a custom Fenom class (or the bootstrap factory
             // wrapping this one) can still throw on an unwritable
             // compile directory during construction. Degrade to the
             // wrapper with the historical under-core compile dir
             // instead of fataling the whole request.
             $this->warnOnce(
-                'fenom-init:' . $e->getMessage(),
+                'fenom-init:compile-dir',
                 '[pdoTools] Fenom initialization failed (' . $e->getMessage()
                 . '); retrying with the default compile directory'
             );
+            $hadCachePath = array_key_exists('cachePath', $this->config);
             $previousCachePath = $this->config['cachePath'] ?? null;
+            // '' resolves to the historical under-core 'file'
+            // compile directory in Fenom::setCompileDir().
             $this->config['cachePath'] = '';
             try {
                 $fenom = new Fenom($this->modx, $this);
+            } catch (\Throwable $fallbackError) {
+                throw $e;
             } finally {
-                $this->config['cachePath'] = $previousCachePath;
+                if ($hadCachePath) {
+                    $this->config['cachePath'] = $previousCachePath;
+                } else {
+                    unset($this->config['cachePath']);
+                }
             }
             $this->modx->services->add('fenom', $fenom);
         }
@@ -541,18 +567,27 @@ class CoreTools
         $currentStripped = $currentCompileDir !== null
             ? trim(str_replace(MODX_CORE_PATH, '', $currentCompileDir), '/')
             : null;
-        if (!$customized && $currentStripped !== $compileDir) {
+        $compileDirFailed = method_exists($fenom, 'isCompileDirFailed') && $fenom->isCompileDirFailed();
+        if (!$customized && ($currentStripped !== $compileDir || $compileDirFailed)) {
             // #96: pass the absolute cachePath as given; the stripped
             // form above is only for comparison (and for the empty/
             // root cachePath fallback, which stays relative 'file').
+            // #205: a failed switch keeps the previous directory and
+            // must NOT mark paths changed — clearAllCompiles() on the
+            // vendor default directory would wipe unrelated files.
+            $directoryBefore = method_exists($fenom, 'getCompileDir') ? $fenom->getCompileDir(null) : null;
             try {
                 $fenom->setCompileDir($cacheBase === '' ? $compileDir : $rawCachePath . '/file');
-                $pathsChanged = true;
+                $directoryAfter = method_exists($fenom, 'getCompileDir') ? $fenom->getCompileDir(null) : null;
+                $pathsChanged = $directoryBefore !== $directoryAfter;
             } catch (\Throwable $e) {
+                if (!$isCompileDirFailure($e)) {
+                    throw $e;
+                }
                 // #205: a custom Fenom class may bypass the wrapper's
                 // degradation; keep the previous compile directory.
                 $this->warnOnce(
-                    'fenom-compile-dir:' . $e->getMessage(),
+                    'fenom-compile-dir',
                     '[pdoTools] Fenom compile directory switch failed (' . $e->getMessage()
                     . '); keeping the previous compile directory'
                 );

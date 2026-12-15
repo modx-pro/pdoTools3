@@ -227,6 +227,25 @@ class FenomCacheTest extends TestCase
                     && str_contains((string)($l['message'] ?? ''), 'compile directory')
             ));
             $this->assertCount(1, $errors);
+
+            // Retrying the same bad path exercises the dedup
+            // registries themselves (mkdir log + parent-throw log).
+            $fenom->setCompileDir($blocker . '/cache/file');
+            $mkdirLogs = array_filter(
+                $this->modx->logs,
+                static fn(array $l): bool => str_contains((string)($l['message'] ?? ''), 'was not created')
+            );
+            $this->assertCount(1, $mkdirLogs);
+            $errors = array_values(array_filter(
+                $this->modx->logs,
+                static fn(array $l): bool => ($l['level'] ?? null) === \MODX\Revolution\modX::LOG_LEVEL_ERROR
+                    && str_contains((string)($l['message'] ?? ''), 'compile directory')
+            ));
+            $this->assertCount(1, $errors);
+
+            // Recovery: a writable directory re-enables rendering.
+            $fenom->setCompileDir($base . '/good');
+            $this->assertSame('Hello A!', $fenom->process($chunk, ['x' => 'A']));
         } finally {
             @unlink($blocker);
             @rmdir($base);
