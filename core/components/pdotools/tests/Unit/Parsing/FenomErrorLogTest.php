@@ -33,6 +33,12 @@ class FenomErrorLogTest extends TestCase
         $logged = (string)$errorLogs[0]['message'];
         $this->assertStringContainsString('chunk:tpl.product.row (#12)', $logged);
         $this->assertStringContainsString('cache name: modchunk/12', $logged);
+        // #208: one-line summary first (label + line + short reason).
+        $firstLine = explode("\n", $logged)[0];
+        $this->assertStringContainsString(
+            "compile error in chunk:tpl.product.row (#12) line 1: Unexpected token '+' in expression",
+            $firstLine
+        );
         $this->assertStringContainsString('{$limit}', $logged);
         // Not script-looking content: no {ignore} hint (#196 gate).
         $this->assertStringNotContainsString('{ignore}', $logged);
@@ -100,6 +106,12 @@ class FenomErrorLogTest extends TestCase
                 && str_contains((string)($l['message'] ?? ''), 'runtime error')
         ));
         $this->assertCount(1, $errors);
+        // #208: runtime summary carries label + reason; the
+        // runtime message has no template line, so no line segment.
+        $firstLine = explode("\n", (string)$errors[0]['message'])[0];
+        $this->assertStringContainsString('runtime error in chunk:tpl.runtime.197 (#197):', $firstLine);
+        $this->assertStringContainsString('must be of type string', $firstLine);
+        $this->assertStringNotContainsString(' line ', $firstLine);
     }
 
     public function testBangPrefixedModifierNamesWarnOncePerName(): void
@@ -198,6 +210,11 @@ class FenomErrorLogTest extends TestCase
         $logged = (string)$this->modx->logs[0]['message'];
         $this->assertStringContainsString('compile error in file:core/elements/chunks/item.tpl', $logged);
         $this->assertStringNotContainsString('chunk file:', $logged);
+        $firstLine = explode("\n", $logged)[0];
+        $this->assertStringContainsString(
+            'compile error in file:core/elements/chunks/item.tpl line 1:',
+            $firstLine
+        );
     }
 
     public function testSaveOnErrorsListsSourceDump(): void

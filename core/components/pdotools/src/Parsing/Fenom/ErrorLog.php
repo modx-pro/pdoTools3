@@ -90,9 +90,17 @@ class ErrorLog
         $excerpt = self::excerpt($content, $line);
         $hint = self::modxHint($near . "\n" . $excerpt);
 
-        $lines = [
-            '[pdoTools][Fenom] ' . $phase . ' error in ' . $label,
-        ];
+        // #208: the first line is a one-line summary (label, template
+        // line when known, short reason) so the entry is findable by
+        // template name, line or error kind in error.log and the MODX
+        // log viewer; the detail lines below keep their full texts.
+        $labelOneLine = trim((string)preg_replace('/\s+/', ' ', $label));
+        $firstLine = '[pdoTools][Fenom] ' . $phase . ' error in ' . $labelOneLine;
+        if ($line > 0) {
+            $firstLine .= ' line ' . $line;
+        }
+        $firstLine .= ': ' . self::shortReason($e, $raw, $label, $line);
+        $lines = [$firstLine];
         if (!empty($extra['resource']) && is_array($extra['resource']) && strpos($label, 'resource:') !== 0) {
             $resourceLine = self::formatResource($extra['resource']);
             if ($resourceLine !== '') {
@@ -110,7 +118,10 @@ class ErrorLog
             $lines[] = $hint;
         }
         if ($phase === 'compile' && is_string($content)
-            && (stripos($content, '<script') !== false || preg_match('/\bfunction\s*\(/', $content))
+            && (stripos($content, '<script') !== false || preg_match('/\bfunction\s*\(/', $content)
+                // #208: JS-style near token ({m[...) even without
+                // script tags in the content.
+                || preg_match('/^\{\w+\[/', (string)$near))
         ) {
             // #196: plain JS/CSS is the usual compile-error source
             // (the fenomSyntax gate matches across the whole script,
@@ -132,7 +143,61 @@ class ErrorLog
             }
         }
 
-        return implode("\n", $lines);
+        // #208: detail lines carry a two-space continuation prefix
+        // so the whole entry reads as one log record instead of
+        // blending into neighbouring entries.
+        $message = array_shift($lines);
+        foreach ($lines as $lineText) {
+            foreach (explode("\n", (string)$lineText) as $part) {
+                $message .= "\n  " . $part;
+            }
+        }
+
+        return $message;
+    }
+
+    /**
+     * One-line error reason for the summary line (#208): the raw
+     * vendor message without its near excerpt, template-location
+     * suffix and runtime wrapper prefix, whitespace collapsed.
+     * Falls back to the exception class short name.
+     *
+     * @param Throwable $e
+     * @param string $raw Message after replaceTemplateName()
+     * @param string $label
+     * @param int $line
+     * @return string
+     */
+    private static function shortReason(Throwable $e, $raw, $label, $line)
+    {
+        $reason = is_string($raw) ? trim((string)preg_replace('/\s+/', ' ', $raw)) : '';
+        $reason = (string)preg_replace('/^unhandled exception in the template `[^`]*`:\s*/', '', $reason);
+        $nearPos = strpos($reason, ", near '");
+        if ($nearPos !== false) {
+            $reason = trim(substr($reason, 0, $nearPos));
+        }
+        if ($line > 0 && $label !== '') {
+            $suffix = ' in ' . $label . ' line ' . $line;
+            if (substr($reason, -strlen($suffix)) === $suffix) {
+                $reason = trim(substr($reason, 0, -strlen($suffix)));
+            }
+            // No generic fallback: an unmatched suffix stays in the
+            // summary rather than risking an over-trimmed reason.
+        }
+        if ($reason === '') {
+            $class = get_class($e);
+            $classPos = strrpos($class, '\\');
+            $reason = $classPos !== false ? substr($class, $classPos + 1) : $class;
+        }
+        $reasonLimit = 200;
+        $useMb = function_exists('mb_strlen') && function_exists('mb_substr');
+        if (($useMb ? mb_strlen($reason) : strlen($reason)) > $reasonLimit) {
+            $reason = ($useMb
+                ? mb_substr($reason, 0, $reasonLimit)
+                : substr($reason, 0, $reasonLimit)) . '…';
+        }
+
+        return $reason;
     }
 
     /**
@@ -211,8 +276,18 @@ class ErrorLog
      */
     private static function extractLine(Throwable $e)
     {
-        if (preg_match('/\bline\s+(\d+)/i', $e->getMessage(), $m)) {
+        $message = $e->getMessage();
+        // Vendor wrapper suffix ("... in {template} line N, near
+        // '...'") carries the error line; inner messages may mention
+        // other lines first (e.g. mismatched closing tag: "opened in
+        // line 3" wrapped with "in {template} line 7").
+        if (preg_match("/\\sline\\s+(\\d+)\\s*,\\s*near\\s+'/s", $message, $m)) {
             return (int)$m[1];
+        }
+        $nearPos = strpos($message, ", near '");
+        $head = $nearPos !== false ? substr($message, 0, $nearPos) : $message;
+        if (preg_match_all('/\bline\s+(\d+)/i', $head, $matches)) {
+            return (int)end($matches[1]);
         }
 
         return 0;

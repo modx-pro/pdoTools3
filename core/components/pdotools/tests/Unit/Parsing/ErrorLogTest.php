@@ -85,6 +85,11 @@ class ErrorLogTest extends TestCase
         $this->assertStringNotContainsString(' in ' . $hash . ' ', $message);
         $this->assertStringContainsString('> 6:', $message);
         $this->assertStringContainsString('{$limit}', $message);
+        // #208: the first line is the searchable one-line summary,
+        // detail lines carry the continuation prefix.
+        $lines = explode("\n", $message);
+        $this->assertStringContainsString("line 6: Unexpected token '+' in expression", $lines[0]);
+        $this->assertStringContainsString("\n  cache name: " . $hash, $message);
     }
 
     public function testFormatAddsResourceLineAndSourceDump(): void
@@ -111,6 +116,72 @@ class ErrorLogTest extends TestCase
         $this->assertStringContainsString('resource:#42 (web:catalog/item)', $message);
         $this->assertStringContainsString('source dump: core/cache/pdotools/error/' . $hash, $message);
         $this->assertStringContainsString('{$limit}', $message);
+    }
+
+    public function testFormatRuntimeFirstLineHasReasonWithoutLine(): void
+    {
+        // #208: runtime messages carry no template line, so the
+        // summary omits the segment instead of printing line 0.
+        $e = new Exception(
+            'unhandled exception in the template `modchunk/7`: mb_strtoupper(): '
+            . 'Argument #1 ($string) must be of type string, array given'
+        );
+        $message = ErrorLog::format($e, 'modchunk/7', '{$x|upper}', 'chunk:tpl.runtime (#7)', 'runtime');
+
+        $lines = explode("\n", $message);
+        $this->assertSame(
+            '[pdoTools][Fenom] runtime error in chunk:tpl.runtime (#7): '
+            . 'mb_strtoupper(): Argument #1 ($string) must be of type string, array given',
+            $lines[0]
+        );
+        $this->assertStringContainsString("\n  cache name: modchunk/7", $message);
+    }
+
+    public function testFormatAddsIgnoreHintForJsNearToken(): void
+    {
+        // #208: a JS-style near token ({m[) gets the {ignore}
+        // advice even without <script>/function( in the content;
+        // genuine Fenom syntax errors (near {var) do not.
+        $e = new Exception("Unexpected tag 'm' in abc123 line 1, near '{m[' <- there");
+        $message = ErrorLog::format($e, 'abc123', "{m['x']}", 'chunk:js (#1)', 'compile');
+
+        $lines = explode("\n", $message);
+        $this->assertSame(
+            "[pdoTools][Fenom] compile error in chunk:js (#1) line 1: Unexpected tag 'm'",
+            $lines[0]
+        );
+        $this->assertStringContainsString('{ignore}', $message);
+    }
+
+    public function testFormatUsesWrapperLineForMismatchedClosingTag(): void
+    {
+        // The inner message mentions the opened line first; the
+        // vendor wrapper suffix carries the actual error line.
+        $content = implode("\n", ['{if $x}', 'a', 'b', 'c', 'd', 'e', '{/f}']);
+        $e = new Exception(
+            "Unexpected closing of the tag 'f' (expecting 'if', opened in line 3) "
+            . "in hashX line 7, near '{/f}' <- there"
+        );
+        $message = ErrorLog::format($e, 'hashX', $content, 'chunk:tpl.bad (#3)', 'compile');
+
+        $lines = explode("\n", $message);
+        $this->assertStringContainsString("line 7: Unexpected closing of the tag 'f'", $lines[0]);
+        $this->assertStringContainsString("\n  > 7:", $message);
+    }
+
+    public function testFormatCapsLongReasonAndFallsBackToClassName(): void
+    {
+        $e = new Exception(str_repeat('x', 250) . ' in hashY line 1');
+        $message = ErrorLog::format($e, 'hashY', 'content', 'inline', 'compile');
+        $firstLine = explode("\n", $message)[0];
+        $this->assertStringContainsString(str_repeat('x', 200) . '…', $firstLine);
+        $this->assertStringNotContainsString(str_repeat('x', 201), $firstLine);
+
+        $empty = ErrorLog::format(new Exception(''), 'hashY', 'content', 'inline', 'compile');
+        $this->assertSame(
+            '[pdoTools][Fenom] compile error in inline: Exception',
+            explode("\n", $empty)[0]
+        );
     }
 
     public function testFormatSkipsResourceLineWhenLabelIsResource(): void
