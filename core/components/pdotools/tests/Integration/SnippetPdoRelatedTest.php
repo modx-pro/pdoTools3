@@ -198,6 +198,95 @@ class SnippetPdoRelatedTest extends ModxTestCase
         }
     }
 
+    public function testTextModesWordsAndStem(): void
+    {
+        // #200: default whole-value comparison is unchanged; the
+        // opt-in words/stem modes compare textual TVs token by
+        // token (+1 per shared word/stem), with the EN false
+        // friends (cat/catalog, testing/tester) staying apart.
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('RelTextParent200', 0, $template);
+        $made = [$parent];
+        $make = function (string $title) use (&$made, $parent, $template): modDocument {
+            $resource = $this->createResource($title, (int)$parent->get('id'), $template);
+            $made[] = $resource;
+
+            return $resource;
+        };
+        $byTitle = static function ($rows): array {
+            $map = [];
+            foreach ((array)$rows as $row) {
+                $map[(string)$row['pagetitle']] = (int)$row['matches'];
+            }
+
+            return $map;
+        };
+
+        try {
+            $tv = $this->ensureTv('text200', 'textfield');
+            $source = $make('RelTextSource200');
+            $exact = $make('RelTextExact200');
+            $word = $make('RelTextWord200');
+            $stem = $make('RelTextStem200');
+            $this->setTvValue($tv, (int)$source->get('id'), 'красная машина');
+            $this->setTvValue($tv, (int)$exact->get('id'), 'красная машина');
+            $this->setTvValue($tv, (int)$word->get('id'), 'машина едет быстро');
+            $this->setTvValue($tv, (int)$stem->get('id'), 'машины');
+
+            $catSource = $make('RelCatSource200');
+            $catExact = $make('RelCatExact200');
+            $catalog = $make('RelCatalog200');
+            $this->setTvValue($tv, (int)$catSource->get('id'), 'cat');
+            $this->setTvValue($tv, (int)$catExact->get('id'), 'cat');
+            $this->setTvValue($tv, (int)$catalog->get('id'), 'catalog');
+
+            $testSource = $make('RelTestSource200');
+            $testExact = $make('RelTestExact200');
+            $tester = $make('RelTester200');
+            $this->setTvValue($tv, (int)$testSource->get('id'), 'testing');
+            $this->setTvValue($tv, (int)$testExact->get('id'), 'testing');
+            $this->setTvValue($tv, (int)$tester->get('id'), 'tester');
+
+            self::$modx->cacheManager->clearCache();
+            self::$modx->getContext('web')->prepare(true);
+
+            $base = ['tvs' => 'text200', 'return' => 'data'];
+            $run = function (int $id, array $extra) use ($base): array {
+                $rows = $this->runPdoSnippet('pdoRelated', array_merge($base, ['id' => $id], $extra));
+                $this->assertIsArray($rows);
+
+                return $rows;
+            };
+
+            // Default: whole-value comparison, unchanged.
+            $default = $byTitle($run((int)$source->get('id'), []));
+            $this->assertSame(['RelTextExact200' => 1], $default);
+
+            // words: shared whole word машина counts, stem-only form does not.
+            $words = $byTitle($run((int)$source->get('id'), ['textMode' => 'words']));
+            $this->assertSame(2, $words['RelTextExact200'] ?? null);
+            $this->assertSame(1, $words['RelTextWord200'] ?? null);
+            $this->assertArrayNotHasKey('RelTextStem200', $words);
+
+            // stem: машины shares the stem машин with машина.
+            $stems = $byTitle($run((int)$source->get('id'), ['textMode' => 'stem']));
+            $this->assertSame(2, $stems['RelTextExact200'] ?? null);
+            $this->assertSame(1, $stems['RelTextWord200'] ?? null);
+            $this->assertSame(1, $stems['RelTextStem200'] ?? null);
+
+            // EN false friends stay apart in stem mode.
+            $cat = $byTitle($run((int)$catSource->get('id'), ['textMode' => 'stem']));
+            $this->assertSame(['RelCatExact200' => 1], $cat);
+            $testing = $byTitle($run((int)$testSource->get('id'), ['textMode' => 'stem']));
+            $this->assertSame(['RelTestExact200' => 1], $testing);
+        } finally {
+            foreach (array_reverse($made) as $resource) {
+                $resource->remove();
+            }
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
     /** @return array<string, modDocument> */
     private function createTree(): array
     {

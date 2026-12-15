@@ -1,6 +1,7 @@
 <?php
 
 use ModxPro\PdoTools\Fetch;
+use ModxPro\PdoTools\Support\TextStemmer;
 use MODX\Revolution\modResource;
 use MODX\Revolution\modSnippet;
 use MODX\Revolution\modTemplateVar;
@@ -15,8 +16,11 @@ use MODX\Revolution\modWebLink;
 // DESC with the standard Fetch sortby/sortdir as the tiebreak. TV
 // values are compared as whole normalized values (trimmed,
 // case-insensitive strings; numeric canonicalization for number TV
-// types) — word-level text similarity/stemming is deliberately out
-// of scope (follow-up #200). Rendering is a manual loop: tplFirst/
+// types). With &textMode=words|stem (#200, opt-in; default off =
+// whole values), textual TVs (textfield/textarea/richtext) are
+// compared word by word (+1 per shared word/stem) — stemming is a
+// light built-in RU/EN stemmer, language by token script.
+// Rendering is a manual loop: tplFirst/
 // tplOdd/tplLast family and conditional templates are not supported.
 
 $toBool = static function ($value, $default) {
@@ -50,9 +54,24 @@ if (!isset($return)) {
 }
 $return = strtolower(is_scalar($return) ? (string)$return : 'chunks');
 $charset = (string)$modx->getOption('modx_charset', null, 'UTF-8');
+// #200: text comparison modes for textual TVs (see header). Unknown
+// modes fall back to whole-value comparison.
+$textMode = strtolower(trim((string)($textMode ?? 'off')));
+if (!in_array($textMode, ['off', 'words', 'stem'], true)) {
+    $textMode = 'off';
+}
+$textMinLength = isset($textMinLength) && is_numeric($textMinLength) ? max(1, (int)$textMinLength) : 3;
+$textStopWords = [];
+foreach (explode(',', (string)($textStopWords ?? '')) as $stopWord) {
+    $stopWord = trim(mb_strtolower($stopWord, $charset));
+    if ($stopWord !== '') {
+        $textStopWords[$stopWord] = true;
+    }
+}
 // pdoRelated-only keys that must never leak into Fetch configs.
 $ownKeys = [
     'tvFilters', 'tvs', 'byParent', 'minMatches', 'poolLimit', 'sameClass',
+    'textMode', 'textMinLength', 'textStopWords',
     'tpl', 'tplWrapper', 'tplFirst', 'tplLast', 'tplOdd', 'tplEven',
     'toPlaceholder', 'toSeparatePlaceholders', 'returnIds',
 ];
@@ -121,9 +140,23 @@ $normalizeValue = static function ($value, $isNumeric) use ($charset) {
 $splitValues = static function ($raw) {
     return ($raw === null || (string)$raw === '') ? [] : explode('@@', (string)$raw);
 };
-$normalizedSet = static function ($raw, $isNumeric) use ($splitValues, $normalizeValue) {
+$normalizedSet = static function ($raw, $isNumeric, $isTextual = false) use (
+    $splitValues, $normalizeValue, $textMode, $textMinLength, $textStopWords, $charset
+) {
     $set = [];
     foreach ($splitValues($raw) as $single) {
+        if ($isTextual) {
+            // #200: textual TVs in words/stem mode compare as token
+            // sets (@@ elements tokenized and unioned).
+            $normalized = $normalizeValue($single, false);
+            if ($normalized === null) {
+                continue;
+            }
+            foreach (TextStemmer::tokens($normalized, $textMode === 'stem', $textMinLength, $textStopWords, $charset) as $token) {
+                $set[$token] = true;
+            }
+            continue;
+        }
         $normalized = $normalizeValue($single, $isNumeric);
         if ($normalized !== null) {
             $set[$normalized] = true;
@@ -141,6 +174,7 @@ $resource = ($id == ($modx->resource->id ?? 0) && $modx->resource)
 
 $sourceValues = [];
 $tvIsNumeric = [];
+$tvIsTextual = [];
 $sourceParent = 0;
 if ($resource) {
     $sourceParent = (int)$resource->get('parent');
@@ -152,9 +186,14 @@ if ($resource) {
         }
         // MODX number input types are 'number'/'numberfield' depending
         // on the version that created the TV.
-        $isNumeric = strpos(strtolower((string)$tv->get('type')), 'number') !== false;
+        $tvType = strtolower((string)$tv->get('type'));
+        $isNumeric = strpos($tvType, 'number') !== false;
         $tvIsNumeric[$tvName] = $isNumeric;
-        $sourceValues[$tvName] = $normalizedSet($resource->getTVValue($tvName), $isNumeric);
+        // #200: word/stem modes tokenize only textual TV types;
+        // every other type keeps whole-value comparison.
+        $tvIsTextual[$tvName] = $textMode !== 'off' && !$isNumeric
+            && in_array($tvType, ['textfield', 'textarea', 'richtext'], true);
+        $sourceValues[$tvName] = $normalizedSet($resource->getTVValue($tvName), $isNumeric, $tvIsTextual[$tvName]);
     }
 }
 
@@ -206,7 +245,20 @@ if ($resource) {
     // to LIKE, so the explicit %...% gives the substring superset.
     $tvFilterGroups = [];
     foreach ($sourceValues as $tvName => $sourceSet) {
-        foreach (array_keys($sourceSet) as $normalizedValue) {
+        $patternValues = array_keys($sourceSet);
+        if (!empty($tvIsTextual[$tvName]) && count($patternValues) > 100) {
+            // #200 pool strategy: frequent/short tokens would flood
+            // the pool (poolLimit) before the recount can judge, so
+            // cap the LIKE patterns per textual TV at the 100
+            // longest tokens (the most specific ones).
+            usort($patternValues, static function ($a, $b) use ($charset) {
+                $byLength = mb_strlen($b, $charset) <=> mb_strlen($a, $charset);
+
+                return $byLength !== 0 ? $byLength : strcmp($a, $b);
+            });
+            $patternValues = array_slice($patternValues, 0, 100);
+        }
+        foreach ($patternValues as $normalizedValue) {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $normalizedValue);
             $tvFilterGroups[] = $tvName . '==%' . $escaped . '%';
         }
@@ -267,7 +319,7 @@ foreach ($poolRows as $row) {
         if ($sourceSet === []) {
             continue;
         }
-        $candidateSet = $normalizedSet($row[$tvName] ?? '', $tvIsNumeric[$tvName] ?? false);
+        $candidateSet = $normalizedSet($row[$tvName] ?? '', $tvIsNumeric[$tvName] ?? false, $tvIsTextual[$tvName] ?? false);
         $shared = count(array_intersect_key($sourceSet, $candidateSet));
         if ($shared > 0) {
             $matches += $shared;

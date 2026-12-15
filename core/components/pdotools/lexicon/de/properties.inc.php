@@ -222,6 +222,9 @@ $_lang['pdotools_prop_byParent'] = 'Einen gemeinsamen Elternteil ebenfalls als e
 $_lang['pdotools_prop_minMatches'] = 'Mindestanzahl an Treffern für einen Kandidaten.';
 $_lang['pdotools_prop_poolLimit'] = 'Maximale Anzahl der vor dem Zählen/Sortieren geladenen Kandidaten (je Pool: nach TVs und nach Elternteil). 0 bedeutet unbegrenzt.';
 $_lang['pdotools_prop_sameClass'] = 'Kandidaten auf die Klasse der Quellressource beschränken.';
+$_lang['pdotools_prop_textMode'] = 'off: TV-Werte als Ganzes vergleichen (Standard). words: Text-TVs (textfield/textarea/richtext) wortweise vergleichen. stem: wie words, aber Wörter werden leicht gestemmt (eigene RU/EN-Regeln, Sprache nach Token-Skript).';
+$_lang['pdotools_prop_textMinLength'] = 'Mindestwortlänge beim Aufteilen von Text-TV-Werten in den Modi words/stem. Kürzere Wörter werden ignoriert.';
+$_lang['pdotools_prop_textStopWords'] = 'Zusätzliche Stoppwörter (kommagetrennt) für die Modi words/stem (zusätzlich zu den eingebauten RU/EN-Listen).';
 
 // pdoCalendar (#147)
 $_lang['pdotools_prop_dateTv'] = 'TV mit dem Event-Datum (Zeitstempel oder lesbares Datum/Uhrzeit). Leer oder unbekannt schaltet alle Zeilen auf dateField zurück.';
