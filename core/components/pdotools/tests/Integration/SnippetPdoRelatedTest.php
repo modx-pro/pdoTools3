@@ -274,6 +274,14 @@ class SnippetPdoRelatedTest extends ModxTestCase
             $this->assertSame(1, $stems['RelTextWord200'] ?? null);
             $this->assertSame(1, $stems['RelTextStem200'] ?? null);
 
+            // Custom stop words via the snippet parameter are honored.
+            $customStop = $byTitle($run((int)$source->get('id'), [
+                'textMode' => 'words',
+                'textStopWords' => 'машина',
+            ]));
+            $this->assertSame(1, $customStop['RelTextExact200'] ?? null);
+            $this->assertArrayNotHasKey('RelTextWord200', $customStop);
+
             // EN false friends stay apart in stem mode.
             $cat = $byTitle($run((int)$catSource->get('id'), ['textMode' => 'stem']));
             $this->assertSame(['RelCatExact200' => 1], $cat);

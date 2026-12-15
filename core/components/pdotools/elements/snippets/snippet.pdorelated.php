@@ -61,8 +61,9 @@ if (!in_array($textMode, ['off', 'words', 'stem'], true)) {
     $textMode = 'off';
 }
 $textMinLength = isset($textMinLength) && is_numeric($textMinLength) ? max(1, (int)$textMinLength) : 3;
+$textStopWordsRaw = (string)($scriptProperties['textStopWords'] ?? '');
 $textStopWords = [];
-foreach (explode(',', (string)($textStopWords ?? '')) as $stopWord) {
+foreach (explode(',', $textStopWordsRaw) as $stopWord) {
     $stopWord = trim(mb_strtolower($stopWord, $charset));
     if ($stopWord !== '') {
         $textStopWords[$stopWord] = true;
