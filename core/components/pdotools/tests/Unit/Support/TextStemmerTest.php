@@ -84,6 +84,31 @@ class TextStemmerTest extends TestCase
         $this->assertSame('test123s', TextStemmer::stemWord('test123s'));
     }
 
+    public function testEdgeBranches(): void
+    {
+        // Empty and punctuation-only values tokenize to nothing.
+        $this->assertSame([], TextStemmer::tokens('', false));
+        $this->assertSame([], TextStemmer::tokens('!!! ---', false));
+        // A non-UTF8 charset makes the /u scan fail: degrade to one whole token.
+        $this->assertSame(
+            [str_repeat("\xFF", 5)],
+            TextStemmer::tokens(str_repeat("\xFF", 5), false, 3, [], 'ISO-8859-1')
+        );
+        // Non-Cyrillic/non-Latin scripts and short words pass through.
+        $this->assertSame('αλφα', TextStemmer::stemWord('αλφα'));
+        $this->assertSame('go', TextStemmer::stemWord('go'));
+        // EN: -at/-bl/-iz completion, vowel-less stems stay intact,
+        // measure break on a vowel-final -eed stem.
+        $this->assertSame('conflate', TextStemmer::stemWord('conflated'));
+        $this->assertSame('sing', TextStemmer::stemWord('sing'));
+        $this->assertSame('abeee', TextStemmer::stemWord('abeeed'));
+        // RU: short word, no-vowel word, soft-sign and double-н cleanup.
+        $this->assertSame('да', TextStemmer::stemWord('да'));
+        $this->assertSame('впр', TextStemmer::stemWord('впр'));
+        $this->assertSame('ател', TextStemmer::stemWord('ателье'));
+        $this->assertSame('длин', TextStemmer::stemWord('длинный'));
+    }
+
     public function testStemTokensIntersectOnSharedStem(): void
     {
         $source = TextStemmer::tokens('красные машины', true);
