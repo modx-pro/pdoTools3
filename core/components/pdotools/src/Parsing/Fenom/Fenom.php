@@ -343,7 +343,7 @@ class Fenom extends \Fenom
         try {
             return parent::_load($template, $opts, $compiled);
         } catch (\Fenom\Error\CompileException $e) {
-            if (strpos($e->getMessage(), 'failed to store cache') === false) {
+            if (stripos($e->getMessage(), 'failed to store cache') === false) {
                 throw $e;
             }
 
@@ -372,7 +372,12 @@ class Fenom extends \Fenom
         if (!$provider instanceof File) {
             return null;
         }
-        $root = rtrim((string)$provider->getElementsPath(), '/\\');
+        $root = (string)$provider->getElementsPath();
+        $realRoot = realpath($root);
+        if ($realRoot !== false) {
+            $root = $realRoot;
+        }
+        $root = rtrim($root, '/\\');
 
         return $root === '' ? null : $root;
     }

@@ -21,6 +21,18 @@ class FenomCacheTest extends TestCase
         }
     }
 
+    private function makeFileFenom(string $cachePath, string $root): Fenom
+    {
+        $tools = new CoreTools($this->modx, ['useFenom' => true]);
+        $tools->config([
+            'useFenomCache' => true,
+            'cachePath' => $cachePath,
+            'elementsPath' => $root,
+        ]);
+
+        return new Fenom($this->modx, $tools);
+    }
+
     public function testUseFenomCacheWritesAndReloadsCompileFile(): void
     {
         // Absolute cachePaths are used as given (#96); this one sits under MODX_CORE_PATH.
@@ -287,25 +299,14 @@ class FenomCacheTest extends TestCase
         touch($rootB . '/item206.tpl', 1700000000);
         clearstatcache();
 
-        $makeFenom = function (string $root) use ($cachePath): Fenom {
-            $tools = new CoreTools($this->modx, ['useFenom' => true]);
-            $tools->config([
-                'useFenomCache' => true,
-                'cachePath' => $cachePath,
-                'elementsPath' => $root,
-            ]);
-
-            return new Fenom($this->modx, $tools);
-        };
-
         try {
             $include = "{include 'file:item206.tpl'}";
-            $this->assertSame('ROOT_A-1', $makeFenom($rootA)->process($include, ['x' => '1']));
-            $this->assertSame('ROOT_B-1', $makeFenom($rootB)->process($include, ['x' => '1']));
-            $this->assertSame('ROOT_A-1', $makeFenom($rootA)->process($include, ['x' => '1']));
-            $nameA = $makeFenom($rootA)->getCompileName('file:item206.tpl');
-            $this->assertNotSame($nameA, $makeFenom($rootB)->getCompileName('file:item206.tpl'));
-            $this->assertSame($nameA, $makeFenom($rootA)->getCompileName('file:item206.tpl'));
+            $this->assertSame('ROOT_A-1', $this->makeFileFenom($cachePath, $rootA)->process($include, ['x' => '1']));
+            $this->assertSame('ROOT_B-1', $this->makeFileFenom($cachePath, $rootB)->process($include, ['x' => '1']));
+            $this->assertSame('ROOT_A-1', $this->makeFileFenom($cachePath, $rootA)->process($include, ['x' => '1']));
+            $nameA = $this->makeFileFenom($cachePath, $rootA)->getCompileName('file:item206.tpl');
+            $this->assertNotSame($nameA, $this->makeFileFenom($cachePath, $rootB)->getCompileName('file:item206.tpl'));
+            $this->assertSame($nameA, $this->makeFileFenom($cachePath, $rootA)->getCompileName('file:item206.tpl'));
         } finally {
             foreach (glob($cachePath . '/file/*') ?: [] as $f) {
                 @unlink($f);
@@ -334,25 +335,14 @@ class FenomCacheTest extends TestCase
         touch($sourceFile, 1700000000);
         clearstatcache();
 
-        $makeFenom = function () use ($cachePath, $root): Fenom {
-            $tools = new CoreTools($this->modx, ['useFenom' => true]);
-            $tools->config([
-                'useFenomCache' => true,
-                'cachePath' => $cachePath,
-                'elementsPath' => $root,
-            ]);
-
-            return new Fenom($this->modx, $tools);
-        };
-
         try {
             $include = "{include 'file:item206b.tpl'}";
-            $this->assertSame('V1-1', $makeFenom()->process($include, ['x' => '1']));
+            $this->assertSame('V1-1', $this->makeFileFenom($cachePath, $root)->process($include, ['x' => '1']));
 
             file_put_contents($sourceFile, 'V2-{$x}');
             touch($sourceFile, time() + 2);
             clearstatcache();
-            $this->assertSame('V2-1', $makeFenom()->process($include, ['x' => '1']));
+            $this->assertSame('V2-1', $this->makeFileFenom($cachePath, $root)->process($include, ['x' => '1']));
         } finally {
             foreach (glob($cachePath . '/file/*') ?: [] as $f) {
                 @unlink($f);
