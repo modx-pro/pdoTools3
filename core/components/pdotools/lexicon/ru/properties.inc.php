@@ -13,7 +13,7 @@ $_lang['pdotools_prop_fastMode'] = 'Быстрый режим обработки
 $_lang['pdotools_prop_first'] = 'Номер первой итерации вывода результатов.';
 $_lang['pdotools_prop_hideContainers'] = 'Отключает вывод контейнеров, то есть, ресурсов с isfolder = 1.';
 $_lang['pdotools_prop_idx'] = 'Вы можете указать стартовый номер итерации вывода результатов.';
-$_lang['pdotools_prop_includeContent'] = 'Включаем поле "content" в выборку.';
+$_lang['pdotools_prop_includeContent'] = 'Включаем поле "content" в выборку. Явное указание content в &select также возвращает поле (pdoCrumbs/pdoNeighbors используют собственные списки полей).';
 
 $_lang['pdotools_prop_includeTVs'] = 'Список ТВ параметров для выборки, через запятую. Например: "action,time" дадут плейсхолдеры [[+action]] и [[+time]]. Устаревший алиас includeTVList при указании вливается в этот список.';
 $_lang['pdotools_prop_prepareTVs'] = 'Список ТВ параметров, которые нужно подготовить перед выводом. По умолчанию, установлено в "1", что означает подготовку всех ТВ, указанных в "&includeTVs=``"';

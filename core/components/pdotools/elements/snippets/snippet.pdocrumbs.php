@@ -197,6 +197,9 @@ $default = [
 $scriptProperties['return'] = 'data';
 $pdoFetch->addTime('Query parameters ready');
 $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
+// #204: the select above is the internal all-columns list, not a
+// user explicit content request: keep the pre-#204 hide semantics.
+$pdoFetch->setContentExplicitlySelected(false);
 $rows = $pdoFetch->run();
 
 $output = [];

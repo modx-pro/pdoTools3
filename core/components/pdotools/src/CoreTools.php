@@ -25,6 +25,8 @@ class CoreTools
     protected $fenom;
     /** @var array $config Array with class config */
     protected $config = [];
+    /** @var bool $contentExplicitlySelected Whether the caller explicitly selected the content column (#204) */
+    protected $contentExplicitlySelected = false;
     /** @var array $store Array for cache elements and user data */
     protected $store = [
         'chunk' => [],
@@ -88,6 +90,11 @@ class CoreTools
             'scheme' => '',
             'fenomSyntax' => $this->modx->getOption('pdotools_fenom_syntax', null, '#\{(\$|\/|\w+(\s|\(|\|)|\(|\')#', true),
         ], $config);
+        // #204: remember whether the caller explicitly selected the
+        // content column, before Fetch overwrites config['select']
+        // with its internal auto-list (which may contain content
+        // for a weblink target without exposing it).
+        $this->contentExplicitlySelected = $this->selectIncludesContent($config['select'] ?? null);
         // System settings are defaults only: a non-empty per-call value
         // wins (#44). Empty/non-string means "not set" — the same
         // skipEmpty semantics getOption() uses for the settings.
@@ -157,6 +164,12 @@ class CoreTools
         }
         if (is_array($key)) {
             $this->config = array_merge($this->config, $key);
+            if (array_key_exists('select', $key)) {
+                // #204: keep the explicit-content latch in sync when
+                // the select is changed through the config() setter.
+                $this->contentExplicitlySelected = $this->selectIncludesContent($key['select']);
+            }
+
             return $this;
         }
         return $this->config[$key] ?? $default;
@@ -874,34 +887,188 @@ class CoreTools
 
     /**
      * Whether the content field may be selected and exposed: it is
-     * needed with &includeContent on, or when &useWeblinkUrl must
-     * resolve a weblink target (#80).
+     * needed with &includeContent on, when &useWeblinkUrl must
+     * resolve a weblink target (#80), or when the caller explicitly
+     * listed content in &select (#204).
      *
      * @return bool
      */
     public function shouldSelectContent()
     {
-        return !(isset($this->config['includeContent'])
-            && empty($this->config['includeContent'])
-            && empty($this->config['useWeblinkUrl']));
+        return $this->contentExplicitlySelected
+            || !(isset($this->config['includeContent'])
+                && empty($this->config['includeContent'])
+                && empty($this->config['useWeblinkUrl']));
     }
 
 
     /**
      * Remove the content field from a row unless &includeContent is on
      * (#80). content may still be selected to resolve a weblink target;
-     * call this after [[+link]] has been computed.
+     * call this after [[+link]] has been computed. An explicit content
+     * in the caller's &select counts as a request for the field and
+     * keeps it (#204), restoring the pre-#80 workaround.
      *
      * @param array $row
      * @return array
      */
     public function hideContentUnlessIncluded(array $row)
     {
-        if (isset($this->config['includeContent']) && empty($this->config['includeContent'])) {
+        if (!$this->contentExplicitlySelected
+            && isset($this->config['includeContent'])
+            && empty($this->config['includeContent'])
+        ) {
             unset($row['content']);
         }
 
         return $row;
+    }
+
+
+    /**
+     * Override the explicit-content latch (#204). Snippets that
+     * substitute their own internal select list (pdoCrumbs,
+     * pdoNeighbors) call this with false after setConfig() so the
+     * internal list is not mistaken for a user request.
+     *
+     * @param bool $selected
+     * @return $this
+     */
+    public function setContentExplicitlySelected($selected)
+    {
+        $this->contentExplicitlySelected = (bool)$selected;
+
+        return $this;
+    }
+
+
+    /**
+     * Whether a select definition explicitly exposes the content
+     * column under the `content` key (#204). Handles the forms
+     * Fetch accepts: CSV lists (plain, qualified `alias.content`,
+     * backticked, `content AS alias`), `*`/`all`, JSON-string
+     * definitions and arrays (alias => fields or plain lists).
+     * Expression fields (functions) expose their full text as key,
+     * so they do not count — except an explicit `AS content`.
+     *
+     * @param string|array|null $select Omitted reads the latched intent
+     * @return bool
+     */
+    public function selectIncludesContent($select = null)
+    {
+        if (func_num_args() === 0) {
+            // No-arg reads the latched intent, not the current
+            // config['select'] (Fetch may have replaced it with the
+            // internal auto-list by now); an explicit null argument
+            // (e.g. a null element in an array select) is just false.
+            return $this->contentExplicitlySelected;
+        }
+        if (is_array($select)) {
+            foreach ($select as $fields) {
+                if ($this->selectIncludesContent($fields)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        if (!is_string($select) && !is_numeric($select)) {
+            return false;
+        }
+        $select = trim((string)$select);
+        if ($select === '') {
+            return false;
+        }
+        if ($select[0] === '{' || $select[0] === '[') {
+            $decoded = json_decode($select, true);
+
+            // Malformed JSON selects nothing in Fetch either: do
+            // not fall through to the CSV scan.
+            return is_array($decoded) ? $this->selectIncludesContent($decoded) : false;
+        }
+        if (strcasecmp($select, 'all') === 0) {
+            return true;
+        }
+        foreach ($this->splitSelectList($select) as $token) {
+            $token = trim($token);
+            if ($token === '') {
+                continue;
+            }
+            if ($token === '*' || preg_match('/(?:`?[\w]+`?\.)?\*$/', $token)) {
+                return true;
+            }
+            $key = $this->selectFieldKey($token);
+            if ($key !== null && strcasecmp($key, 'content') === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
+     * Output key a single select fragment produces in fetched
+     * rows: the AS alias when present, otherwise the trailing
+     * column name for plain/qualified fields. Expressions without
+     * AS produce their full text as key, so they have no short
+     * key (null). Shared by the content latch (#204) and the PK
+     * presence check in Fetch.
+     *
+     * @param string $field
+     * @return string|null
+     */
+    protected function selectFieldKey($field)
+    {
+        $field = trim((string)$field);
+        if (preg_match('/\bAS\s+`([^`]+)`\s*$/i', $field, $matches)) {
+            return $matches[1];
+        }
+        if (preg_match('/\bAS\s+`?([\w]+)`?\s*$/i', $field, $matches)) {
+            return $matches[1];
+        }
+        if (strpos($field, '(') === false
+            && preg_match('/(?:`?[\w]+`?\.)?`?([\w]+)`?\s*$/', $field, $matches)
+        ) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
+
+    /**
+     * Split a select list on top-level commas (commas inside
+     * parentheses stay with their function field).
+     *
+     * @param string $fields
+     * @return array<int, string>
+     */
+    protected function splitSelectList($fields)
+    {
+        $parts = [];
+        $depth = 0;
+        $current = '';
+        $length = strlen($fields);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $fields[$i];
+            if ($char === '(') {
+                $depth++;
+            } elseif ($char === ')') {
+                $depth = max(0, $depth - 1);
+            }
+            if ($char === ',' && $depth === 0) {
+                $parts[] = $current;
+                $current = '';
+                continue;
+            }
+            $current .= $char;
+        }
+        if (trim($current) !== '') {
+            $parts[] = $current;
+        }
+
+        return $parts;
     }
 
 

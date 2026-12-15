@@ -191,8 +191,11 @@ if ($returnMode === 'sql') {
     }
     if (in_array($returnMode, ['data', 'json', 'serialize'], true)) {
         // #80: these modes return the raw tree: hide content unless included.
+        // #204: an explicit content in &select counts as included here too.
         $includeContent = $menuBuilder->pdoTools->config('includeContent');
-        if (isset($includeContent) && empty($includeContent)) {
+        if (!$menuBuilder->pdoTools->selectIncludesContent()
+            && isset($includeContent) && empty($includeContent)
+        ) {
             $stripContent = static function (array $row) use (&$stripContent): array {
                 unset($row['content']);
                 if (isset($row['children']) && is_array($row['children'])) {

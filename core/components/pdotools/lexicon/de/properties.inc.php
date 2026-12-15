@@ -13,7 +13,7 @@ $_lang['pdotools_prop_fastMode'] = 'Schnelle Chunk-Verarbeitung. Wenn diese Eins
 $_lang['pdotools_prop_first'] = 'Geben Sie den idx-Wert an, der die erste Ressource repräsentiert (siehe Eigenschaften "idx" und "tplFirst").';
 $_lang['pdotools_prop_hideContainers'] = 'Wenn diese Einstellung auf "Ja" gesetzt wird, werden keine Ressourcen angezeigt, die als Container gekennzeichnet sind (Ressourcen-Feld "isfolder").';
 $_lang['pdotools_prop_idx'] = 'Sie können den Startwert für idx vorgeben; dies ist ein Wert, der mit jeder verarbeiteten Ressource um 1 erhöht wird.';
-$_lang['pdotools_prop_includeContent'] = 'Gibt an, ob die Inhalte der Ressourcen mit zurückgegeben werden sollen.';
+$_lang['pdotools_prop_includeContent'] = 'Gibt an, ob die Inhalte der Ressourcen mit zurückgegeben werden sollen. Die explizite Angabe von content in &select gibt das Feld ebenfalls zurück (pdoCrumbs/pdoNeighbors verwenden eigene Feldlisten).';
 
 $_lang['pdotools_prop_includeTVs'] = 'Eine optionale kommaseparierte Liste von Template-Variablen, die enthalten sein sollen. Der veraltete Alias includeTVList wird beim Angeben in diese Liste eingemischt.';
 $_lang['pdotools_prop_prepareTVs'] = 'Kommaseparierte Liste von Template-Variablen, die vorbereitet werden sollen (weil sie von Medienquellen abhängig sind). Standardmäßig ist diese Einstellung auf "1" gesetzt, was bedeutet, dass alle in "&includeTVs" aufgeführten Template-Variablen vorbereitet werden.';

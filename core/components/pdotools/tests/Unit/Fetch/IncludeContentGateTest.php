@@ -254,4 +254,153 @@ class IncludeContentGateTest extends TestCase
         $this->assertStringNotContainsString('SECRET80', $out);
         $this->assertStringContainsString('T80', $out);
     }
+
+    /**
+     * #204: an explicit content in the caller's &select counts as
+     * a request for the field even with &includeContent off.
+     *
+     * @dataProvider explicitContentSelectProvider
+     * @param string|array $select
+     */
+    public function testHideKeepsExplicitlySelectedContent($select): void
+    {
+        $fetch = new Fetch($this->modx, ['includeContent' => 0, 'select' => $select]);
+        $row = ['id' => 1, 'content' => 'body'];
+
+        $this->assertTrue($fetch->selectIncludesContent($select));
+        $this->assertSame($row, $fetch->hideContentUnlessIncluded($row));
+        $this->assertTrue($fetch->shouldSelectContent());
+    }
+
+    public static function explicitContentSelectProvider(): array
+    {
+        return [
+            'plain CSV' => ['id,pagetitle,content'],
+            'qualified' => ['modResource.id,modResource.content'],
+            'backticked' => ['`modResource`.`id`,`modResource`.`content`'],
+            'any alias' => ['res.content'],
+            'case-insensitive column' => ['id,Content'],
+            'star' => ['id,*'],
+            'all' => ['all'],
+            'AS content' => ['id,MD5(pagetitle) AS content'],
+            'JSON string' => ['{"modResource":"id,content"}'],
+            'JSON list' => ['["id","content"]'],
+            'array alias fields' => [['modResource' => 'id,content']],
+            'array plain list' => [['id', 'content']],
+        ];
+    }
+
+    /**
+     * #204: without an explicit content in &select the #80 gate
+     * is unchanged.
+     *
+     * @dataProvider noContentSelectProvider
+     * @param string|array $select
+     */
+    public function testHideStillHidesWhenContentNotSelected($select): void
+    {
+        $fetch = new Fetch($this->modx, ['includeContent' => 0, 'select' => $select]);
+        $row = ['id' => 1, 'content' => 'body'];
+
+        $this->assertFalse($fetch->selectIncludesContent($select));
+        $this->assertSame(['id' => 1], $fetch->hideContentUnlessIncluded($row));
+        $this->assertFalse($fetch->shouldSelectContent());
+    }
+
+    public static function noContentSelectProvider(): array
+    {
+        return [
+            'empty' => [''],
+            'plain without content' => ['id,pagetitle'],
+            'qualified without content' => ['modResource.id,modResource.pagetitle'],
+            'similar column name' => ['id,mycontent'],
+            'expression over content' => ['id,MD5(content)'],
+            'renamed away by AS' => ['id,content AS body204'],
+            'JSON without content' => ['{"modResource":"id,pagetitle"}'],
+        ];
+    }
+
+    public function testExplicitSelectViaConfigSetterIsHonored(): void
+    {
+        $fetch = new Fetch($this->modx, ['includeContent' => 0]);
+        $row = ['id' => 1, 'content' => 'body'];
+
+        $this->assertSame(['id' => 1], $fetch->hideContentUnlessIncluded($row));
+
+        $fetch->config(['select' => 'id,content']);
+        $this->assertSame($row, $fetch->hideContentUnlessIncluded($row));
+    }
+
+    public function testSelectIncludesContentHandlesNullAndMalformedJson(): void
+    {
+        $fetch = new Fetch($this->modx, ['includeContent' => 0, 'select' => 'id,content']);
+
+        // No-arg reads the latch; explicit nulls are plain false
+        // (no recursion back into the current config).
+        $this->assertTrue($fetch->selectIncludesContent());
+        $this->assertFalse($fetch->selectIncludesContent(null));
+        $this->assertFalse($fetch->selectIncludesContent(['id', null, 'pagetitle']));
+        $this->assertFalse($fetch->selectIncludesContent('{"modResource":null}'));
+        $this->assertFalse($fetch->selectIncludesContent('[content,'));
+        $this->assertFalse($fetch->selectIncludesContent('{"modResource":"id,content"'));
+    }
+
+    public function testLatchTransitionsFollowSetConfigAndReset(): void
+    {
+        $fetch = new Fetch($this->modx, ['includeContent' => 0, 'select' => 'id,content']);
+        $row = ['id' => 1, 'content' => 'body'];
+        $this->assertSame($row, $fetch->hideContentUnlessIncluded($row));
+
+        // A fresh setConfig without select resets the latch.
+        $fetch->setConfig(['includeContent' => 0]);
+        $this->assertFalse($fetch->selectIncludesContent());
+        $this->assertSame(['id' => 1], $fetch->hideContentUnlessIncluded($row));
+
+        // The config() setter with select turns it back on.
+        $fetch->config(['select' => 'id,content']);
+        $this->assertSame($row, $fetch->hideContentUnlessIncluded($row));
+
+        // Snippets with an internal select list reset it explicitly.
+        $fetch->setContentExplicitlySelected(false);
+        $this->assertFalse($fetch->selectIncludesContent());
+        $this->assertSame(['id' => 1], $fetch->hideContentUnlessIncluded($row));
+    }
+
+    public function testInternalAutoSelectDoesNotCountAsExplicit(): void
+    {
+        // #80+#204: the weblink auto-select includes content
+        // internally, but that list must not keep the field exposed.
+        $query = new class {
+            /** @var array<int, mixed> */
+            public $selects = [];
+
+            public function select($fields)
+            {
+                $this->selects[] = $fields;
+
+                return $this;
+            }
+        };
+        $fetch = new Fetch($this->modxWithExec(), ['includeContent' => 0, 'useWeblinkUrl' => 1]);
+        $property = new \ReflectionProperty(Fetch::class, 'query');
+        $property->setAccessible(true);
+        $property->setValue($fetch, $query);
+
+        $fetch->addSelects();
+
+        $this->assertFalse($fetch->selectIncludesContent());
+        $this->assertSame(['id' => 1], $fetch->hideContentUnlessIncluded(['id' => 1, 'content' => 'body']));
+    }
+
+    public function testRunJsonKeepsExplicitlySelectedContent(): void
+    {
+        $fetch = $this->makeRunFetch([
+            'return' => 'json',
+            'includeContent' => 0,
+            'select' => 'id,pagetitle,content',
+        ]);
+        $out = (string)$fetch->run();
+        $this->assertStringContainsString('SECRET80', $out);
+        $this->assertStringContainsString('"content"', $out);
+    }
 }
