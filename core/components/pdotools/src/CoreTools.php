@@ -495,18 +495,39 @@ class CoreTools
      */
     public function getFenom()
     {
-        if (!$this->modx->services->has('fenom')) {
-            // #82: same validation as the bootstrap factory.
-            $class = self::resolveServiceClass(
-                $this->modx->getOption('pdotools_fenom_class', null, Fenom::class, true),
-                Fenom::class
+        try {
+            if (!$this->modx->services->has('fenom')) {
+                // #82: same validation as the bootstrap factory.
+                $class = self::resolveServiceClass(
+                    $this->modx->getOption('pdotools_fenom_class', null, Fenom::class, true),
+                    Fenom::class
+                );
+                $this->modx->services->add('fenom', new $class($this->modx, $this));
+            }
+            // The Fenom service is shared between snippet calls; keep its
+            // compile directory in sync with the current per-call cachePath
+            // (#44). setCompileDir() is idempotent for an unchanged path.
+            $fenom = $this->modx->services->get('fenom');
+        } catch (\Throwable $e) {
+            // #205: a custom Fenom class (or the bootstrap factory
+            // wrapping this one) can still throw on an unwritable
+            // compile directory during construction. Degrade to the
+            // wrapper with the historical under-core compile dir
+            // instead of fataling the whole request.
+            $this->warnOnce(
+                'fenom-init:' . $e->getMessage(),
+                '[pdoTools] Fenom initialization failed (' . $e->getMessage()
+                . '); retrying with the default compile directory'
             );
-            $this->modx->services->add('fenom', new $class($this->modx, $this));
+            $previousCachePath = $this->config['cachePath'] ?? null;
+            $this->config['cachePath'] = '';
+            try {
+                $fenom = new Fenom($this->modx, $this);
+            } finally {
+                $this->config['cachePath'] = $previousCachePath;
+            }
+            $this->modx->services->add('fenom', $fenom);
         }
-        // The Fenom service is shared between snippet calls; keep its
-        // compile directory in sync with the current per-call cachePath
-        // (#44). setCompileDir() is idempotent for an unchanged path.
-        $fenom = $this->modx->services->get('fenom');
         $pathsChanged = false;
         // Compare stripped forms: the wrapper's no-arg getCompileDir()
         // returns the MODX-relative path, other Fenom classes return
@@ -524,8 +545,18 @@ class CoreTools
             // #96: pass the absolute cachePath as given; the stripped
             // form above is only for comparison (and for the empty/
             // root cachePath fallback, which stays relative 'file').
-            $fenom->setCompileDir($cacheBase === '' ? $compileDir : $rawCachePath . '/file');
-            $pathsChanged = true;
+            try {
+                $fenom->setCompileDir($cacheBase === '' ? $compileDir : $rawCachePath . '/file');
+                $pathsChanged = true;
+            } catch (\Throwable $e) {
+                // #205: a custom Fenom class may bypass the wrapper's
+                // degradation; keep the previous compile directory.
+                $this->warnOnce(
+                    'fenom-compile-dir:' . $e->getMessage(),
+                    '[pdoTools] Fenom compile directory switch failed (' . $e->getMessage()
+                    . '); keeping the previous compile directory'
+                );
+            }
         }
         // The file provider captures elementsPath in its constructor;
         // rebuild it too so @FILE chunks honour the per-call path on
