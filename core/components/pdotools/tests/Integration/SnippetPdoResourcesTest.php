@@ -123,6 +123,52 @@ class SnippetPdoResourcesTest extends ModxTestCase
         }
     }
 
+    public function testExplicitSelectExposesContentWithoutIncludeContent(): void
+    {
+        // #204: listing content in &select is an explicit request
+        // for the field, even with &includeContent off (the #1
+        // workaround restored after #80).
+        $template = (int)self::$modx->resource->get('template');
+        $parent = $this->createResource('__test_pres204_parent', 0, $template);
+        $child = $this->createResource('Res204Child', (int)$parent->get('id'), $template);
+        self::$modx->cacheManager->clearCache();
+
+        try {
+            $base = [
+                'parents' => $parent->get('id'),
+                'depth' => 0,
+                'select' => 'id,pagetitle,content',
+                'includeContent' => 0,
+            ];
+
+            $out = (string)$this->runPdoSnippet('pdoResources', array_merge($base, [
+                'tpl' => '@INLINE [[+pagetitle]]::[[+content]];',
+            ]));
+            $this->assertStringContainsString('Res204Child::test resource Res204Child;', $out);
+
+            $rows = $this->runPdoSnippet('pdoResources', array_merge($base, ['return' => 'data']));
+            $this->assertIsArray($rows);
+            $this->assertSame('test resource Res204Child', $rows[0]['content']);
+
+            $json = (string)$this->runPdoSnippet('pdoResources', array_merge($base, ['return' => 'json']));
+            $this->assertStringContainsString('"content"', $json);
+            $this->assertStringContainsString('test resource Res204Child', $json);
+
+            // Guard: &includeContent=1 alone does not force a
+            // column the select did not ask for.
+            $out = (string)$this->runPdoSnippet('pdoResources', array_merge($base, [
+                'select' => 'id,pagetitle',
+                'includeContent' => 1,
+                'tpl' => '@INLINE [[+pagetitle]]::[[+content]];',
+            ]));
+            $this->assertStringContainsString('Res204Child::;', $out);
+        } finally {
+            $child->remove();
+            $parent->remove();
+            self::$modx->cacheManager->clearCache();
+        }
+    }
+
     public function testToPlaceholderHonoredInDataMode(): void
     {
         // #160: &return=data must set &toPlaceholder (and separate

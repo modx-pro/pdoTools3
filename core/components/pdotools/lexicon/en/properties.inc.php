@@ -13,7 +13,7 @@ $_lang['pdotools_prop_fastMode'] = 'Fast chunks processing. If true, MODX parser
 $_lang['pdotools_prop_first'] = 'Define the idx which represents the first resource.';
 $_lang['pdotools_prop_hideContainers'] = 'If set, will not show any Resources marked as a container (isfolder).';
 $_lang['pdotools_prop_idx'] = 'You can define the starting idx of the resources, which is a property that is incremented as each resource is rendered.';
-$_lang['pdotools_prop_includeContent'] = 'Indicates if the content of each resource should be returned in the results.';
+$_lang['pdotools_prop_includeContent'] = 'Indicates if the content of each resource should be returned in the results. Listing content explicitly in &select also returns it.';
 
 $_lang['pdotools_prop_includeTVs'] = 'An optional comma-delimited list of TemplateVar names to include. The deprecated includeTVList alias is merged into this list when given.';
 $_lang['pdotools_prop_prepareTVs'] = 'Comma-separated list of TV names that need to be prepared. By default it is set to "1", so all TVs in "&includeTVs=``" will be prepared.';
