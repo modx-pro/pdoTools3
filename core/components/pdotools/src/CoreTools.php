@@ -951,13 +951,17 @@ class CoreTools
      * Expression fields (functions) expose their full text as key,
      * so they do not count — except an explicit `AS content`.
      *
-     * @param string|array|null $select Null reads config['select']
+     * @param string|array|null $select Omitted reads the latched intent
      * @return bool
      */
     public function selectIncludesContent($select = null)
     {
-        if ($select === null) {
-            $select = $this->config['select'] ?? null;
+        if (func_num_args() === 0) {
+            // No-arg reads the latched intent, not the current
+            // config['select'] (Fetch may have replaced it with the
+            // internal auto-list by now); an explicit null argument
+            // (e.g. a null element in an array select) is just false.
+            return $this->contentExplicitlySelected;
         }
         if (is_array($select)) {
             foreach ($select as $fields) {
@@ -977,14 +981,15 @@ class CoreTools
         }
         if ($select[0] === '{' || $select[0] === '[') {
             $decoded = json_decode($select, true);
-            if (is_array($decoded)) {
-                return $this->selectIncludesContent($decoded);
-            }
+
+            // Malformed JSON selects nothing in Fetch either: do
+            // not fall through to the CSV scan.
+            return is_array($decoded) ? $this->selectIncludesContent($decoded) : false;
         }
         if (strcasecmp($select, 'all') === 0) {
             return true;
         }
-        foreach ($this->splitContentSelectList($select) as $token) {
+        foreach ($this->splitSelectList($select) as $token) {
             $token = trim($token);
             if ($token === '') {
                 continue;
@@ -992,25 +997,43 @@ class CoreTools
             if ($token === '*' || preg_match('/(?:`?[\w]+`?\.)?\*$/', $token)) {
                 return true;
             }
-            if (preg_match('/\s+AS\s+`?([\w]+)`?\s*$/i', $token, $matches)) {
-                if (strcasecmp($matches[1], 'content') === 0) {
-                    return true;
-                }
-                // Renamed by AS: the source column is exposed under
-                // the alias, not as `content`.
-                continue;
-            }
-            if (strpos($token, '(') !== false) {
-                continue;
-            }
-            if (preg_match('/(?:`?[\w]+`?\.)?`?([\w]+)`?\s*$/', $token, $matches)
-                && strcasecmp($matches[1], 'content') === 0
-            ) {
+            $key = $this->selectFieldKey($token);
+            if ($key !== null && strcasecmp($key, 'content') === 0) {
                 return true;
             }
         }
 
         return false;
+    }
+
+
+    /**
+     * Output key a single select fragment produces in fetched
+     * rows: the AS alias when present, otherwise the trailing
+     * column name for plain/qualified fields. Expressions without
+     * AS produce their full text as key, so they have no short
+     * key (null). Shared by the content latch (#204) and the PK
+     * presence check in Fetch.
+     *
+     * @param string $field
+     * @return string|null
+     */
+    protected function selectFieldKey($field)
+    {
+        $field = trim((string)$field);
+        if (preg_match('/\bAS\s+`([^`]+)`\s*$/i', $field, $matches)) {
+            return $matches[1];
+        }
+        if (preg_match('/\bAS\s+`?([\w]+)`?\s*$/i', $field, $matches)) {
+            return $matches[1];
+        }
+        if (strpos($field, '(') === false
+            && preg_match('/(?:`?[\w]+`?\.)?`?([\w]+)`?\s*$/', $field, $matches)
+        ) {
+            return $matches[1];
+        }
+
+        return null;
     }
 
 
@@ -1021,7 +1044,7 @@ class CoreTools
      * @param string $fields
      * @return array<int, string>
      */
-    private function splitContentSelectList($fields)
+    protected function splitSelectList($fields)
     {
         $parts = [];
         $depth = 0;

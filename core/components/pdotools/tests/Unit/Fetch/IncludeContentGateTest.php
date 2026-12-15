@@ -331,6 +331,41 @@ class IncludeContentGateTest extends TestCase
         $this->assertSame($row, $fetch->hideContentUnlessIncluded($row));
     }
 
+    public function testSelectIncludesContentHandlesNullAndMalformedJson(): void
+    {
+        $fetch = new Fetch($this->modx, ['includeContent' => 0, 'select' => 'id,content']);
+
+        // No-arg reads the latch; explicit nulls are plain false
+        // (no recursion back into the current config).
+        $this->assertTrue($fetch->selectIncludesContent());
+        $this->assertFalse($fetch->selectIncludesContent(null));
+        $this->assertFalse($fetch->selectIncludesContent(['id', null, 'pagetitle']));
+        $this->assertFalse($fetch->selectIncludesContent('{"modResource":null}'));
+        $this->assertFalse($fetch->selectIncludesContent('[content,'));
+        $this->assertFalse($fetch->selectIncludesContent('{"modResource":"id,content"'));
+    }
+
+    public function testLatchTransitionsFollowSetConfigAndReset(): void
+    {
+        $fetch = new Fetch($this->modx, ['includeContent' => 0, 'select' => 'id,content']);
+        $row = ['id' => 1, 'content' => 'body'];
+        $this->assertSame($row, $fetch->hideContentUnlessIncluded($row));
+
+        // A fresh setConfig without select resets the latch.
+        $fetch->setConfig(['includeContent' => 0]);
+        $this->assertFalse($fetch->selectIncludesContent());
+        $this->assertSame(['id' => 1], $fetch->hideContentUnlessIncluded($row));
+
+        // The config() setter with select turns it back on.
+        $fetch->config(['select' => 'id,content']);
+        $this->assertSame($row, $fetch->hideContentUnlessIncluded($row));
+
+        // Snippets with an internal select list reset it explicitly.
+        $fetch->setContentExplicitlySelected(false);
+        $this->assertFalse($fetch->selectIncludesContent());
+        $this->assertSame(['id' => 1], $fetch->hideContentUnlessIncluded($row));
+    }
+
     public function testInternalAutoSelectDoesNotCountAsExplicit(): void
     {
         // #80+#204: the weblink auto-select includes content
@@ -353,6 +388,7 @@ class IncludeContentGateTest extends TestCase
 
         $fetch->addSelects();
 
+        $this->assertFalse($fetch->selectIncludesContent());
         $this->assertSame(['id' => 1], $fetch->hideContentUnlessIncluded(['id' => 1, 'content' => 'body']));
     }
 

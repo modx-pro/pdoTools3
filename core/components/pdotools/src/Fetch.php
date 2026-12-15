@@ -1188,20 +1188,10 @@ class Fetch extends CoreTools
     {
         $list = is_array($fields) ? $fields : $this->splitSelectList((string)$fields);
         foreach ($list as $field) {
-            $field = trim((string)$field);
-            if ($field === '') {
+            if (trim((string)$field) === '') {
                 continue;
             }
-            $key = null;
-            if (preg_match('/\bAS\s+`([^`]+)`\s*$/i', $field, $m)) {
-                $key = $m[1];
-            } elseif (preg_match('/\bAS\s+`?([A-Za-z0-9_]+)`?\s*$/i', $field, $m)) {
-                $key = $m[1];
-            } elseif (strpos($field, '(') === false
-                && preg_match('/(?:`?[\w]+`?\.)?`?([\w]+)`?\s*$/', $field, $m)
-            ) {
-                $key = $m[1];
-            }
+            $key = $this->selectFieldKey($field);
             if ($key !== null && strcasecmp($key, $pk) === 0) {
                 return true;
             }
@@ -1210,39 +1200,7 @@ class Fetch extends CoreTools
         return false;
     }
 
-    /**
-     * Split a select list on top-level commas (commas inside
-     * parentheses stay with their function field).
-     *
-     * @param string $fields
-     * @return array<int, string>
-     */
-    protected function splitSelectList($fields)
-    {
-        $parts = [];
-        $depth = 0;
-        $current = '';
-        $length = strlen($fields);
-        for ($i = 0; $i < $length; $i++) {
-            $char = $fields[$i];
-            if ($char === '(') {
-                $depth++;
-            } elseif ($char === ')') {
-                $depth = max(0, $depth - 1);
-            }
-            if ($char === ',' && $depth === 0) {
-                $parts[] = $current;
-                $current = '';
-                continue;
-            }
-            $current .= $char;
-        }
-        if (trim($current) !== '') {
-            $parts[] = $current;
-        }
-
-        return $parts;
-    }
+    // splitSelectList() is inherited from CoreTools (#204).
 
     /**
      * Group query by given field
