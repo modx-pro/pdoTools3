@@ -1121,38 +1121,66 @@ class Fenom extends \Fenom
         };
 
         // {cache 'name' lifetime=3600}...{/cache} — memoize the block
-        // output in the MODX cache (port of pdoTools PR #357 with its
-        // review remarks applied). The name must be a plain string
-        // literal without path separators; a cache hit is checked with
-        // === false/null (xPDO providers return null on miss), so
-        // empty and '0' contents are cached correctly too.
-        // WARNING: the key is a single global MODX cache key with
-        // lifetime 0 = never expires by default — the frozen fragment
-        // (including user/context-dependent parts rendered at the
-        // Fenom stage) is served to everyone until manually purged.
+        // output in the MODX cache under
+        // 'fenomcache/<md5(context key)>/<name>' (#216, 2.x parity),
+        // so the same block name cannot serve another context. Names
+        // are static string literals: an internal '/' is allowed;
+        // backslashes, control characters and empty/'.'/'..' segments
+        // (also the trailing-dot/space forms Win32 normalizes to them)
+        // are rejected. A cache hit is checked with === false/null
+        // (xPDO providers return null on miss), so empty and '0'
+        // contents are cached correctly too. get()/set() are
+        // fail-open: a broken cache must not break the page.
+        // WARNING: lifetime 0 = never expires by default and the key
+        // is scoped only by the request context: the fragment must be
+        // language- and user-neutral (a language switch inside one
+        // context, or a cross-context listing, still shares a bucket).
         $this->addBlockCompiler(
             'cache',
             static function ($tokens, $scope) {
                 $name = false;
-                $cname = $scope->tpl->parsePlainArg($tokens, $name);
+                $scope->tpl->parsePlainArg($tokens, $name);
                 $params = ['lifetime' => 0];
                 $params = $scope->tpl->parseParams($tokens, $params);
                 if (isset($params[0])) {
                     $params['lifetime'] = $params[0];
                 }
 
-                if ($name === false || $name === '' || strpbrk($name, '/\\') !== false || strpos($name, '..') !== false) {
+                if ($name === false || $name === ''
+                    || preg_match('#\\\\#', $name)
+                    || preg_match('/[\x00-\x1F\x7F]/', $name)
+                ) {
                     throw new \RuntimeException('Invalid cache name');
                 }
+                // The key doubles as a cache file path: no empty, '.'
+                // or '..' segments, also after Win32 strips trailing
+                // dots/spaces ('.. ' normalizes to '..').
+                foreach (explode('/', $name) as $segment) {
+                    $segment = rtrim($segment, ' .');
+                    if ($segment === '' || $segment === '..') {
+                        throw new \RuntimeException('Invalid cache name');
+                    }
+                }
 
-                $scope['name'] = $cname;
+                // Emit the validated name as a PHP literal instead of
+                // the raw template token, so escape sequences in the
+                // token cannot smuggle separators into the runtime key.
+                $scope['name'] = $scope->tpl->tmpVar();
                 $scope['params'] = $params;
                 $scope['var'] = $scope->tpl->tmpVar();
+                $scope['context'] = $scope->tpl->tmpVar();
+                $nameLiteral = var_export('/' . $name, true);
 
-                // The try/catch keeps the output buffer balanced when
-                // the block body throws: Fenom's fetch() cleans exactly
-                // one buffer level on exceptions, which must be its own.
-                return "{$scope['var']} = \$var[\"_modx\"]->cacheManager->get({$scope['name']});\n"
+                // The context key is hashed: it comes from the DB and
+                // may contain path separators, which must not shape
+                // the cache path.
+                return "{$scope['context']} = md5((string)\$var[\"_modx\"]->getContextKey());\n"
+                    . "{$scope['name']} = 'fenomcache/' . {$scope['context']} . {$nameLiteral};\n"
+                    . "{$scope['var']} = null;\n"
+                    . "try {\n"
+                    . "{$scope['var']} = \$var[\"_modx\"]->cacheManager->get({$scope['name']});\n"
+                    . "} catch (\\Throwable \$e) {\n"
+                    . "}\n"
                     . "if ({$scope['var']} === false || {$scope['var']} === null) {\n"
                     . "ob_start();\n"
                     . "try {\n";
@@ -1160,7 +1188,10 @@ class Fenom extends \Fenom
             static function ($tokens, $scope) {
                 return "} catch (\\Throwable \$e) { ob_end_clean(); throw \$e; }\n"
                     . "{$scope['var']} = ob_get_clean();\n"
+                    . "try {\n"
                     . "\$var[\"_modx\"]->cacheManager->set({$scope['name']}, {$scope['var']}, (int){$scope['params']['lifetime']});\n"
+                    . "} catch (\\Throwable \$e) {\n"
+                    . "}\n"
                     . "}\n"
                     . "echo {$scope['var']};\n";
             }

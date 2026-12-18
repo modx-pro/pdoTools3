@@ -7,6 +7,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#216] [Fenom] `{cache}` block keys are scoped by context (`fenomcache/<md5(context key)>/<name>`, 2.x parity): the same block name no longer serves a fragment cached in another context, an internal `/` in the name is allowed, and cache get/set failures no longer break the rendered block. Unsafe name segments (empty, `.`, `..`, also the Win32 trailing-dot/space forms), backslashes and control characters are rejected. Fragments must stay language- and user-neutral: the key follows the request context, not the rendered resource's context, so a language switch inside one context still shares a bucket. Entries stored under the old flat keys are unreachable after the upgrade - clear the cache once.
 - [#218] [Fenom] `{* comment *}` blocks are stripped from Fenom-processed content even when it is not compiled (a chunk rendered by the `chunk`/`parseChunk` path no longer leaks them into the page), matching Fenom's own lexing up to the first `*}`; comments inside MODX tag parameters stay masked for the page-level pass, and compile/runtime error fallbacks strip them too. `{* ... *}` is now treated as a comment in all Fenom-processed content, not only when other Fenom syntax is present (content rendered with Fenom disabled is untouched).
 
 ## [3.2.0-pl] - 2026-12-15

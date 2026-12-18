@@ -265,6 +265,19 @@ class App
 
 
     /**
+     * Key of the current context, used to scope {cache} block keys (#216).
+     *
+     * @return string
+     */
+    public function getContextKey()
+    {
+        return $this->modx->context
+            ? (string)$this->modx->context->get('key')
+            : '';
+    }
+
+
+    /**
      * @param $uri
      * @param string $context
      *

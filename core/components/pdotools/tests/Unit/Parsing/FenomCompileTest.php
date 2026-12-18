@@ -40,6 +40,10 @@ class FenomCompileTest extends TestCase
         $this->assertStringContainsString('cacheManager->get', $code);
         $this->assertStringContainsString('cacheManager->set', $code);
         $this->assertStringContainsString('=== false ||', $code);
+        // #216: key is scoped by the (hashed) context key.
+        $this->assertStringContainsString("'fenomcache/'", $code);
+        $this->assertStringContainsString('md5((string)$var["_modx"]->getContextKey())', $code);
+        $this->assertStringContainsString("'/unit357'", $code);
     }
 
     public function testCacheBlockPositionalLifetimeCompiles(): void
@@ -49,10 +53,83 @@ class FenomCompileTest extends TestCase
             'cacheblockpos.tpl'
         );
         $this->assertStringContainsString(
-            "cacheManager->set('unit357pos'",
+            "'/unit357pos'",
             $tpl->getTemplateCode()
         );
         $this->assertStringContainsString('(int)120', $tpl->getTemplateCode());
+    }
+
+    public function testCacheBlockAllowsInternalSlash(): void
+    {
+        // #216: 2.x parity — an internal '/' is a valid key segment,
+        // only a leading '/' is rejected.
+        $tpl = $this->fenom()->compileCode(
+            "{cache 'sub/dir/name216'}BODY{/cache}",
+            'cacheblockslash.tpl'
+        );
+
+        $this->assertStringContainsString("'/sub/dir/name216'", $tpl->getTemplateCode());
+    }
+
+    public function testCacheBlockAcceptsZeroName(): void
+    {
+        // '0' is a valid name (and a valid cached value elsewhere).
+        $tpl = $this->fenom()->compileCode(
+            "{cache '0'}BODY{/cache}",
+            'cacheblockzero.tpl'
+        );
+
+        $this->assertStringContainsString("'/0'", $tpl->getTemplateCode());
+    }
+
+    public function testCacheBlockNameIsEmittedAsPhpLiteral(): void
+    {
+        // The validated name (parsePlainArg strips slashes) is
+        // re-quoted with var_export, so the runtime key cannot inherit
+        // escape sequences from the template token.
+        $tpl = $this->fenom()->compileCode(
+            '{cache \'a\$b216\'}BODY{/cache}',
+            'cacheblockliteral.tpl'
+        );
+        $code = $tpl->getTemplateCode();
+
+        $this->assertStringContainsString(var_export('/a$b216', true), $code);
+        // The raw token (which carries a literal backslash) is only
+        // kept in the source comment, never as the runtime key.
+        $this->assertStringNotContainsString("get('a\\\$b216')", $code);
+    }
+
+    /**
+     * @dataProvider invalidCacheNameProvider
+     */
+    public function testCacheBlockRejectsUnsafeName(string $template): void
+    {
+        $error = $this->compileError($template);
+
+        $messages = $error->getMessage();
+        for ($e = $error->getPrevious(); $e !== null; $e = $e->getPrevious()) {
+            $messages .= ' ' . $e->getMessage();
+        }
+        $this->assertStringContainsString('Invalid cache name', $messages);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function invalidCacheNameProvider(): array
+    {
+        return [
+            'empty name' => ["{cache ''}BODY{/cache}"],
+            'leading slash' => ["{cache '/lead216'}BODY{/cache}"],
+            'trailing slash' => ["{cache 'a/'}BODY{/cache}"],
+            'double slash' => ["{cache 'a//b216'}BODY{/cache}"],
+            'dot segment' => ["{cache 'a/./b216'}BODY{/cache}"],
+            'parent segment' => ["{cache 'a/../b216'}BODY{/cache}"],
+            'parent with trailing space' => ["{cache 'a/.. /b216'}BODY{/cache}"],
+            'dots only' => ["{cache '...'}BODY{/cache}"],
+            'backslash' => ["{cache 'a\\\\b216'}BODY{/cache}"],
+            'control char' => ["{cache 'a\x01b216'}BODY{/cache}"],
+        ];
     }
 
     public function testCacheBlockRejectsNonLiteralName(): void
