@@ -5,6 +5,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- [#218] [Fenom] `{* comment *}` blocks are stripped from Fenom-processed content even when it is not compiled (a chunk rendered by the `chunk`/`parseChunk` path no longer leaks them into the page), matching Fenom's own lexing up to the first `*}`; comments inside MODX tag parameters stay masked for the page-level pass, and compile/runtime error fallbacks strip them too. `{* ... *}` is now treated as a comment in all Fenom-processed content, not only when other Fenom syntax is present (content rendered with Fenom disabled is untouched).
+
 ## [3.2.0-pl] - 2026-12-15
 
 ### Added

@@ -107,6 +107,41 @@ class ParserMaskTagsTest extends TestCase
         $this->assertStringNotContainsString($key . '_1', $content);
     }
 
+    public function testCommentInsideTagParamsSurvivesPagePass(): void
+    {
+        // #218: comments are stripped by the Fenom pass even when no
+        // other Fenom syntax is present, so a comment inside a MODX tag
+        // parameter must still be masked with the tag.
+        $tag = '[[!snippet? &tpl=`@INLINE {* keep *}plain;`]]';
+        $content = 'A ' . $tag . ' B';
+
+        $this->parser()->processElementTags('', $content, true);
+
+        $this->assertStringContainsString($tag, $content);
+        $this->assertStringNotContainsString('pdotools_masked_tag_', $content);
+    }
+
+    public function testCommentOnlyPageContentIsStripped(): void
+    {
+        // #218: no other Fenom syntax, so the page is not compiled; the
+        // comment is still stripped by the pass.
+        $content = 'A {* drop *} B';
+
+        $this->parser()->processElementTags('', $content, true);
+
+        $this->assertSame('A  B', $content);
+    }
+
+    public function testCommentOutsideTagsIsStrippedByPagePass(): void
+    {
+        $content = 'A {* drop *} B {$user203} C';
+
+        $this->parser()->processElementTags('', $content, true);
+
+        $this->assertStringNotContainsString('drop', $content);
+        $this->assertStringContainsString('B U203 C', $content);
+    }
+
     public function testPlainTagsAreUntouched(): void
     {
         $content = 'A [[+foo203]] B {$user203} C';
