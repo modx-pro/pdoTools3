@@ -5,6 +5,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [3.2.1-pl] - 2026-12-18
+
 ### Fixed
 
 - [#217] [pdoUsers] `&class` is declared in the snippet properties (2.x parity, default `modUser`, with its lexicon entry), so the transport and the manager expose the parameter the snippet already reads and validates at runtime.
