@@ -31,4 +31,25 @@ class FenomSupportTest extends TestCase
         $this->assertTrue($cache->set('pdo/test', $value));
         $this->assertSame('stored', $cache->get('pdo/test'));
     }
+
+    public function testGetContextKeyWithoutContext(): void
+    {
+        $this->modx->context = null;
+        $app = new App($this->modx, $this->pdoTools);
+
+        $this->assertSame('', $app->getContextKey());
+    }
+
+    public function testGetContextKeyReturnsCurrentContext(): void
+    {
+        $this->modx->context = new class {
+            public function get($key)
+            {
+                return $key === 'key' ? 'web' : null;
+            }
+        };
+        $app = new App($this->modx, $this->pdoTools);
+
+        $this->assertSame('web', $app->getContextKey());
+    }
 }
