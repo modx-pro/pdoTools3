@@ -133,7 +133,12 @@ class Parser extends modParser
     private function maskFenomSyntaxTags(&$content, $prefix = '[[', $suffix = ']]')
     {
         $fenomSyntax = (string)$this->pdoTools->config('fenomSyntax');
-        if ($fenomSyntax === '' || !preg_match($fenomSyntax, $content)) {
+        // #218: `{* ... *}` is stripped by the Fenom pass even when the
+        // gate does not match it, so tags carrying comments need the
+        // same masking as tags carrying {$...} forms.
+        if ($fenomSyntax === ''
+            || (!preg_match($fenomSyntax, $content) && strpos($content, '{*') === false)
+        ) {
             return [];
         }
 

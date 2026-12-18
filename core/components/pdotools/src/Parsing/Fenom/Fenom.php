@@ -112,10 +112,23 @@ class Fenom extends \Fenom
         if ($this->compileDirFailed) {
             // #205: no writable compile directory — degrade to raw
             // content like a compile error (#196), never fatal.
+            // Fenom counts as unavailable here (as with useFenom off),
+            // so comments are left alone (#218).
             return $content;
         }
-        if (empty($this->pdoTools->config('useFenom')) || !preg_match($this->pdoTools->config('fenomSyntax'), $content)) {
+        if (empty($this->pdoTools->config('useFenom'))) {
             return $content;
+        }
+        $fenomSyntax = $this->pdoTools->config('fenomSyntax');
+        if (!preg_match($fenomSyntax, $content)) {
+            // #218: comments are Fenom syntax of their own and are
+            // never output, but the gate does not match `{*`. When the
+            // content is not compiled (e.g. a chunk rendered by the
+            // `chunk` modifier that contains only a comment), Fenom's
+            // tokenizer never runs and the comment would leak
+            // verbatim. Strip it here, with the same "up to the first
+            // *}" lexing. Compiled content is left to Fenom itself.
+            return $this->stripComments($content);
         }
 
         $name = '';
@@ -185,9 +198,11 @@ class Fenom extends \Fenom
                     // phase); drop any stale compile file so an
                     // outdated template cannot resurrect on later
                     // requests (e.g. with AUTO_RELOAD off).
+                    // #218: comments are never output, not even in the
+                    // degraded raw result.
                     @unlink($file);
 
-                    return $content;
+                    return $this->stripComments($content);
                 }
                 if ($tpl && $useCache) {
                     // Atomic publish: concurrent first hits must never
@@ -225,10 +240,43 @@ class Fenom extends \Fenom
                 // page. Restore the level before degrading to raw.
                 while (ob_get_level() > $obLevel) { ob_end_clean(); }
                 $this->logFenomError($e, $name, $content, $source, 'runtime');
+                // #218: comments are never output, not even in the
+                // degraded raw result (same as the compile-error path).
+                $content = $this->stripComments($content);
             }
         }
 
         return $content;
+    }
+
+    /**
+     * Remove Fenom comment blocks `{* ... *}` (#218).
+     *
+     * For template text this matches Fenom's lexing: a comment runs
+     * from `{*` up to the first `*}`. Deliberate limits: an unclosed
+     * comment is left intact (Fenom would raise a compile error, but
+     * content that is not compiled must not be mangled), and the scan
+     * is not quote-aware, so a `{*` inside a tag argument can differ
+     * from Fenom's tokenizer on templates that do not compile anyway
+     * (compilable ones are handled by Fenom itself).
+     *
+     * @param string $content
+     * @return string
+     */
+    protected function stripComments(string $content): string
+    {
+        $result = '';
+        $offset = 0;
+        while (($start = strpos($content, '{*', $offset)) !== false) {
+            $end = strpos($content, '*}', $start);
+            if ($end === false) {
+                break;
+            }
+            $result .= substr($content, $offset, $start - $offset);
+            $offset = $end + 2;
+        }
+
+        return $result . substr($content, $offset);
     }
 
     /**
