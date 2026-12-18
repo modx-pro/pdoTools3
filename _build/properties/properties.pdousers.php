@@ -3,6 +3,10 @@
 $properties = [];
 
 $tmp = [
+    'class' => [
+        'type' => 'textfield',
+        'value' => 'modUser',
+    ],
     'tpl' => [
         'type' => 'textfield',
         'value' => '',

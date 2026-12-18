@@ -6,6 +6,7 @@
  * @subpackage lexicon
  * @language ru
  */
+$_lang['pdotools_prop_class'] = 'Класс объекта выборки (по умолчанию modUser). pdoUsers принимает modUser или его наследника, резолвит короткие имена в MODX\\Revolution и откатывается к modUser с предупреждением при недопустимом значении.';
 $_lang['pdotools_prop_context'] = 'Ограничение выборки по контексту ресурсов.';
 $_lang['pdotools_prop_field_context'] = 'Контекст ресурса, для выборки его родителей. Нужен для работы параметров "&top" и "&topLevel".';
 $_lang['pdotools_prop_depth'] = 'Глубина поиска дочерних ресурсов от родителя.';

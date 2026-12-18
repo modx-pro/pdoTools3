@@ -6,6 +6,7 @@
  * @subpackage lexicon
  * @language de
  */
+$_lang['pdotools_prop_class'] = 'Klasse der abzufragenden Objekte (Standard modUser). pdoUsers akzeptiert modUser oder eine Unterklasse, löst kurze Namen unter MODX\\Revolution auf und fällt bei ungültigen Werten mit einer Warnung auf modUser zurück.';
 $_lang['pdotools_prop_context'] = 'Gibt an, in welchem Kontext gesucht werden soll.';
 $_lang['pdotools_prop_field_context'] = 'Kontext der Ressource zum Ermitteln ihrer Elternelemente. Wird bei Verwendung der Eigenschaften "&top" und "&topLevel" benötigt.';
 $_lang['pdotools_prop_depth'] = 'Integer-Wert, der angibt, bis zu welcher Tiefe (im Ressourcenbaum) nach Ressourcen gesucht werden soll, ausgehend von jedem der angegebenen Elternelemente. Die erste Ebene von Ressourcen unterhalb des Elternelements hat die Tiefe 1.';

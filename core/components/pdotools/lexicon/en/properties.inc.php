@@ -6,6 +6,7 @@
  * @subpackage lexicon
  * @language en
  */
+$_lang['pdotools_prop_class'] = 'Object class to fetch (default modUser). pdoUsers accepts modUser or a subclass, resolves short names under MODX\\Revolution, and falls back to modUser with a warning for invalid values.';
 $_lang['pdotools_prop_context'] = 'Which Context should be searched in.';
 $_lang['pdotools_prop_field_context'] = 'Context of resource for selecting its parents. Needed for work of parameters "&top" and "&topLevel".';
 $_lang['pdotools_prop_depth'] = 'Integer value indicating depth to search for resources from each parent. First level of resources below parent has a depth of 1.';
