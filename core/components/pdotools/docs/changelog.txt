@@ -5,6 +5,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- [#554] [Fenom] `{ignore}` inside a chunk parsed during a nested pass (uncached chunk, a chunk inside an uncached element, `$modx->getChunk()` from an uncached snippet) is stashed per block and no longer extracted twice: an already stashed body is skipped and `OnWebPagePrerender` resolves the stash to a fixpoint, so the page prints the original JS/CSS instead of an `ignore_<md5>` literal.
+
 ## [3.2.1-pl] - 2026-12-18
 
 ### Fixed
