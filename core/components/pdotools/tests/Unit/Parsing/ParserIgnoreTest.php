@@ -7,7 +7,10 @@ namespace ModxPro\PdoTools\Tests\Unit\Parsing;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Mirrors Parser::processElementTags() {ignore} replacement.
+ * Pins the {ignore} extraction invariant at the regex level.
+ *
+ * This is a mirror, not a Parser test: the real implementation (per-block
+ * extraction with a stash guard) is covered by ParserIgnoreStashTest.
  */
 class ParserIgnoreTest extends TestCase
 {

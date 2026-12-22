@@ -29,9 +29,7 @@ switch ($modx->event->name) {
         /** @var ModxPro\PdoTools\Parsing\Parser $parser */
         $parser = $modx->getParser();
         if ($parser instanceof ModxPro\PdoTools\Parsing\Parser) {
-            foreach ($parser->ignores as $key => $val) {
-                $modx->resource->_output = str_replace($key, $val, $modx->resource->_output);
-            }
+            $modx->resource->_output = $parser->restoreIgnores($modx->resource->_output);
         }
         break;
 }

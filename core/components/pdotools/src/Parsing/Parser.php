@@ -68,12 +68,31 @@ class Parser extends modParser
         $runFenomPass = $fenomPassConditions && $this->fenomPagePassDepth === 0;
         $maskedTags = [];
         if ($fenomPassConditions) {
-            if (preg_match_all('#{ignore}(.*?){/ignore}#is', $content, $ignores)) {
-                foreach ($ignores[1] as $ignore) {
-                    $key = 'ignore_' . md5($ignore);
-                    $this->ignores[$key] = $ignore;
-                    $content = str_replace($ignore, $key, $content);
-                }
+            // #554: replace block by block instead of a global str_replace -
+            // an identical body elsewhere (e.g. the prefix of another block)
+            // must not be rewritten with a key stashed for a different block.
+            // The wrapper is dropped after stashing: Fenom would print the
+            // body verbatim anyway, and a surviving {ignore} wrapper can be
+            // extracted again by the next pass (or leak when no pass follows).
+            $processed = preg_replace_callback(
+                '#{ignore}(.*?){/ignore}#is',
+                function ($matches) {
+                    $ignoreBody = $matches[1];
+                    // A body that is already a stashed key is left alone:
+                    // extracting it again would chain keys and the prerender
+                    // restore would print a key instead of the content.
+                    if (isset($this->ignores[$ignoreBody])) {
+                        return $ignoreBody;
+                    }
+                    $key = 'ignore_' . md5($ignoreBody);
+                    $this->ignores[$key] = $ignoreBody;
+
+                    return $key;
+                },
+                $content
+            );
+            if ($processed !== null) {
+                $content = $processed;
             }
             if ($runFenomPass) {
                 // {$...} inside MODX tag parameters belongs to the
@@ -110,6 +129,35 @@ class Parser extends modParser
         } finally {
             $this->fenomPagePassDepth--;
         }
+    }
+
+    /**
+     * Restore stashed {ignore} bodies in the final output (#554).
+     *
+     * A body may itself contain another stashed key (user content quoting a
+     * key, or a chain left by a nested pass), so resolve to a fixpoint
+     * instead of trusting insertion order. The iteration cap keeps a
+     * self-referential entry from looping forever.
+     *
+     * @param string $output
+     * @return string
+     */
+    public function restoreIgnores($output)
+    {
+        if (empty($this->ignores)) {
+            return $output;
+        }
+
+        $limit = count($this->ignores) + 1;
+        for ($i = 0; $i < $limit; $i++) {
+            $previous = $output;
+            $output = str_replace(array_keys($this->ignores), array_values($this->ignores), $output);
+            if ($output === $previous) {
+                break;
+            }
+        }
+
+        return $output;
     }
 
     /**
