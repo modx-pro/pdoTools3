@@ -7,127 +7,127 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- [#554] [Fenom] `{ignore}` inside a chunk parsed during a nested pass (uncached chunk, a chunk inside an uncached element, `$modx->getChunk()` from an uncached snippet) is stashed per block and no longer extracted twice: an already stashed body is skipped and `OnWebPagePrerender` resolves the stash to a fixpoint, so the page prints the original JS/CSS instead of an `ignore_<md5>` literal.
+- [#554] [Fenom] `{ignore}` bodies in chunks parsed during a nested pass (uncached chunk, chunk inside an uncached element, `$modx->getChunk()` from an uncached snippet) are stashed once and restored to a fixpoint, so the page prints the original JS/CSS instead of an `ignore_<md5>` literal.
 
 ## [3.2.1-pl] - 2026-12-18
 
 ### Fixed
 
-- [#217] [pdoUsers] `&class` is declared in the snippet properties (2.x parity, default `modUser`, with its lexicon entry), so the transport and the manager expose the parameter the snippet already reads and validates at runtime.
-- [#216] [Fenom] `{cache}` block keys are scoped by context (`fenomcache/<md5(context key)>/<name>`, 2.x parity): the same block name no longer serves a fragment cached in another context, an internal `/` in the name is allowed, and cache get/set failures no longer break the rendered block. Unsafe name segments (empty, `.`, `..`, also the Win32 trailing-dot/space forms), backslashes and control characters are rejected. Fragments must stay language- and user-neutral: the key follows the request context, not the rendered resource's context, so a language switch inside one context still shares a bucket. Entries stored under the old flat keys are unreachable after the upgrade - clear the cache once.
-- [#218] [Fenom] `{* comment *}` blocks are stripped from Fenom-processed content even when it is not compiled (a chunk rendered by the `chunk`/`parseChunk` path no longer leaks them into the page), matching Fenom's own lexing up to the first `*}`; comments inside MODX tag parameters stay masked for the page-level pass, and compile/runtime error fallbacks strip them too. `{* ... *}` is now treated as a comment in all Fenom-processed content, not only when other Fenom syntax is present (content rendered with Fenom disabled is untouched).
+- [#217] [pdoUsers] `&class` is declared in the snippet properties (2.x parity, default `modUser`, lexicon included), so the transport and manager expose a parameter the snippet already validates.
+- [#216] [Fenom] `{cache}` keys are scoped by request context (2.x parity): one name no longer serves another context's fragment, and cache failures no longer break the block. Unsafe name segments (empty, `.`, `..`, Win32 trailing dot/space, backslashes, control chars) are rejected. Keep fragments language- and user-neutral: the key is the request context, not the resource's. Clear the cache once: old flat-key entries are unreachable.
+- [#218] [Fenom] `{* comment *}` is stripped from Fenom-processed content even when not compiled (the `chunk`/`parseChunk` path no longer leaks it into the page), matching Fenom's lexing up to the first `*}`; comments inside MODX tag parameters stay masked for the page pass, and error fallbacks strip them too. Content rendered with Fenom disabled is untouched.
 
 ## [3.2.0-pl] - 2026-12-15
 
 ### Added
 
-- [#147] [pdoCalendar] New snippet grouping resources by event date (`&dateTv` TV or `&dateField` field) into days: month view with prev/next navigation, upcoming, and explicit range modes; multi-day events via `&endDateTv`; `return=data` yields the `[Y-m-d => rows]` tree. Call uncached in month mode (reads `$_GET`).
-- [#146] [pdoRelated] New snippet finding resources that share TV values with the source (`&id`): matches counted per shared normalized value (multiselect elements separately), sorted by matches DESC with `sortby` tiebreak; `&byParent` counts a shared parent as one match.
-- [Fenom] New `{cache 'name' lifetime=N}…{/cache}` block memoizing the Fenom-stage fragment in the MODX cache (string-literal names only; `lifetime=0` never expires — do not cache per-user fragments under a shared name).
-- [#30] [pdoPage] Pagination markup gained additive BEM classes alongside the legacy ones (legacy classes deprecated, to be removed in the next major release); stray space in default `tplPageNextEmpty` fixed.
-- [#15] [pdoPage] New `&limitOnPage`: pagination page size independent of `&limit` and `?limit=` (capped by `&maxLimit`); the inner element still totals unpaged.
-- [pdoFetch] New `supportsCategoryMemberExists()` adapter check for native MiniShop3 category handling.
-- [#145] [pdoSeo] New snippet collecting SEO placeholders (title/description/image field chains, canonical with `?page=N`, robots rules, locale, ISO dates, JSON-LD `@graph` or custom `tplJsonLd`); optionally renders a `<head>` block via `&tplHead`.
-- [#208] [Fenom] Compile/runtime error log entries are searchable one-liners (label, template line when known, short reason) with grouped detail lines; the `{ignore}` hint also fires on JS-style near tokens.
-- [#200] [pdoRelated] New opt-in `&textMode` (`off` default = whole values; `words` = word-by-word; `stem` = light RU/EN stemming by token script) for textual TVs: +1 per shared word/stem, `&textMinLength` (default 3) and stop words (built-in + `&textStopWords`) filter tokens, pool patterns capped at 100 longest tokens per TV.
+- [#147] [pdoCalendar] New snippet grouping resources into days by event date (`&dateTv` TV or `&dateField`): month, upcoming and range modes, multi-day events via `&endDateTv`, `return=data` for the `[Y-m-d => rows]` tree. Call uncached in month mode (reads `$_GET`).
+- [#146] [pdoRelated] New snippet listing resources sharing TV values with the source (`&id`): one match per shared value (multiselect elements separately), sorted by matches DESC with `sortby` tiebreak; `&byParent` counts a shared parent.
+- [Fenom] New `{cache 'name' lifetime=N}…{/cache}` block memoizing the Fenom-stage fragment in the MODX cache (literal names; `lifetime=0` never expires; don't cache per-user fragments under a shared name).
+- [#30] [pdoPage] Pagination markup gained additive BEM classes next to the legacy ones (deprecated, removed next major); stray space in default `tplPageNextEmpty` fixed.
+- [#15] [pdoPage] New `&limitOnPage`: page size independent of `&limit` and `?limit=` (capped by `&maxLimit`); the inner element still totals unpaged.
+- [pdoFetch] New `supportsCategoryMemberExists()` adapter check for native MiniShop3 categories.
+- [#145] [pdoSeo] New snippet collecting SEO placeholders (title/description/image chains, canonical with `?page=N`, robots, locale, ISO dates, JSON-LD `@graph` or `tplJsonLd`); optionally renders a `<head>` block via `&tplHead`.
+- [#208] [Fenom] Compile/runtime error log entries are searchable one-liners (label, template line, reason) with grouped details; the `{ignore}` hint also fires on JS-style near tokens.
+- [#200] [pdoRelated] New opt-in `&textMode` for textual TVs (`off`, `words`, `stem`): +1 per shared word/stem, `&textMinLength` (default 3) and stop words (built-in + `&textStopWords`) filter tokens; pool capped at 100 longest tokens per TV.
 
 ### Fixed
 
-- [#206] [Fenom] `file:` compiled names now include the effective provider root — fresh requests with a new `elementsPath` no longer reuse another root's compiled template at equal mtime; invalid existing compiled files recompile instead of throwing "failed to store cache".
-- [#204] [pdoResources] Explicit `&select` listing `content` (any form) again exposes the field without `&includeContent=1` (latch from the caller's select; pdoCrumbs/pdoNeighbors internal selects reset it).
-- [#203] [Fenom] The page-level Fenom pass no longer consumes `{$...}` inside MODX tag parameters (matching tags masked during the pass, restored right after; pass runs only on the outermost parser call).
-- [#205] [Fenom] An unwritable compile directory degrades to raw content instead of fataling (logged once per path; custom Fenom classes shielded with fallback, previous compile dir kept on failed resync).
-- [#196] [Fenom] Compile errors degrade to raw content like runtime errors instead of an empty template/white screen (failure not cached; `{ignore}` hint for JS/CSS); both phases catch `\Throwable`.
+- [#206] [Fenom] `file:` compiled names include the provider root: a new `elementsPath` no longer reuses another root's template at equal mtime; invalid compiled files recompile instead of failing to store cache.
+- [#204] [pdoResources] Explicit `&select` with `content` exposes it without `&includeContent=1` (pdoCrumbs/pdoNeighbors internal selects reset it).
+- [#203] [Fenom] The page-level pass no longer consumes `{$...}` inside MODX tag parameters (masked during the pass, restored after; only on the outermost call).
+- [#205] [Fenom] An unwritable compile directory degrades to raw content instead of fataling (logged once per path; previous compile dir kept).
+- [#196] [Fenom] Compile errors degrade to raw content like runtime errors instead of an empty page (not cached; `{ignore}` hint for JS/CSS); both phases catch `\Throwable`.
 - [#19] [Fenom] `fnmatch` modifier (alias `match`) registered; `T_MATCH` tokenized as a name on PHP 8.
-- [#12] [pdoMenu] Parent weblink `hereClass` now also matches by the real row id, not only by the resolved target.
-- [#17] [Fenom] `$.tpl.name`/`basename` populated for `source()` templates; `{include}` bodies no longer inlined by default (`force_include=false`).
-- [#54] [Fenom] [pdoArchive] `strftime()` replaced by `CoreTools::formatDateTime()` (`IntlDateFormatter`, `date()` fallback): no deprecations on PHP 8.1+, `H:i`-style formats now apply.
+- [#12] [pdoMenu] Parent weblink `hereClass` also matches by real row id, not only by resolved target.
+- [#17] [Fenom] `$.tpl.name`/`basename` populated for `source()` templates; `{include}` bodies no longer inlined by default.
+- [#54] [Fenom] [pdoArchive] `strftime()` replaced by `CoreTools::formatDateTime()` (`IntlDateFormatter`, `date()` fallback): no deprecations on PHP 8.1+, `H:i` formats now apply.
 - [#98] [Fenom] Template provider uses `config()` instead of the nonexistent `getConfig()` (was fatal with properties).
 - [#66] [pdoSitemap] `return=data` with `forceXML` returns the array instead of printing "Array" and exiting; `pdoSitemapLog` also set in data mode.
 - [#70] [pdoNeighbors] [Fetch] Array `parents` (programmatic calls) normalized instead of a TypeError in `explode()`.
-- [#88] [CoreTools] [Fetch] `checkPermissions()` resolves the class PK via `getPK()` (composite included, fail-closed) and `addSelects()` forces the PK into the selection — PK-less selects no longer leak protected rows.
+- [#88] [CoreTools] [Fetch] `checkPermissions()` resolves the class PK via `getPK()` (composite included, fail-closed) and `addSelects()` forces the PK into the selection: PK-less selects no longer leak protected rows.
 - [#90] [Fenom] `{$pdoTools}` template variable is the CoreTools instance again (2.x parity), not the Fenom storage.
-- [#50] [CoreTools] [Fetch] 2.x public access to `$modx/$config/$store/$timings` restored via magic accessors; `getCollection()` reject path sets `pdoTools.log`.
-- [#55] [Fetch] Bare `&tvFilters` value (no operator) expands to a LIKE OR-group over `&includeTVs` TVs instead of matching nothing.
-- [#69] [pdoNeighbors] Explicit `&return` no longer leaks into the internal query (forced `data`); `json` encodes the structure, `sql`/`ids`/`serialize` fall back to chunk rendering.
+- [#50] [CoreTools] [Fetch] 2.x public access to `$modx/$config/$store/$timings` restored; `getCollection()` reject path sets `pdoTools.log`.
+- [#55] [Fetch] A bare `&tvFilters` value (no operator) expands to a LIKE OR-group over `&includeTVs` TVs instead of matching nothing.
+- [#69] [pdoNeighbors] Explicit `&return` no longer leaks into the internal query (forced `data`); `json` encodes the structure, `sql`/`ids`/`serialize` fall back to chunks.
 - [#87] [Fetch] `getCollection()` honors `pdotools_fetch_class` for plain Fetch (explicit subclass wins; invalid/unset falls back).
-- [#59] [Paginator] `&pageLinkScheme` strip pattern built correctly (quote first, placeholder → `(\d+)`) — links no longer duplicate the page segment.
-- [#44] [CoreTools] Per-call `&elementsPath`/`&cachePath` win over system settings (defaults only); shared Fenom file provider/compile dir re-sync on path changes.
-- [#45] [CoreTools] 2.x `<!--pdotools_…-->` nested-chunk comments restored (quick placeholders at load, substituted in `getChunk()`) instead of leaking into HTML.
-- [#46] [pdoSitemap] [Fetch] `&searchable` works: snippet overrides `hideUnsearchable` with matching polarity, Fetch accepts `showUnsearchable` alias, MenuBuilder honors it.
+- [#59] [Paginator] `&pageLinkScheme` strip pattern built correctly: links no longer duplicate the page segment.
+- [#44] [CoreTools] Per-call `&elementsPath`/`&cachePath` win over system settings; the shared Fenom provider/compile dir re-syncs on path changes.
+- [#45] [CoreTools] 2.x `<!--pdotools_…-->` nested-chunk comments restored instead of leaking into HTML.
+- [#46] [pdoSitemap] [Fetch] `&searchable` works: the snippet overrides `hideUnsearchable` with matching polarity, Fetch accepts the `showUnsearchable` alias, MenuBuilder honors it.
 - [#47] [pdoUsers] `&class` validated once (modUser or subclass, canonicalized): invalid values warn and fall back to modUser instead of breaking the selection.
 - [#56] [pdoMenu] `isFirst`/`isLast`/`firstClass`/`lastClass` computed relative to the `&offset` starting idx (2.x semantics); numbering unchanged.
-- [#61] [pdoUsers] `&groups`/`&roles` exclusions (`-name`) now exclude the users (by id), also for names; exclusion-only sets include users without memberships.
+- [#61] [pdoUsers] `&groups`/`&roles` exclusions (`-name`) exclude the users (by id), also for names; exclusion-only sets include users without memberships.
 - [#62] [pdoUsers] Unresolved positive `&users`/`&groups`/`&roles` names warn and force an empty result instead of returning everyone; matching case-insensitive, empty tokens skipped.
 - [#64] [pdoUsers] Plain CSV `&select` applies to user fields; undecodable JSON-like selects warn; resource-only parameters are dropped for modUser with one aggregated warning.
-- [#72] [pdoField] `&ultimate` works without `&top`/`&topLevel` (topmost ancestor; `'false'` = off); lexicon documents the root-ancestor default.
+- [#72] [pdoField] `&ultimate` works without `&top`/`&topLevel` (topmost ancestor; `'false'` = off); the lexicon documents the root-ancestor default.
 - [#79] [pdoArchive] `[[+date]]` formats the same normalized timestamp as the year/month tree (epoch bucket for unparsable values) instead of the raw field.
-- [#112] [Fetch/pdoResources] `&first` defines the starting `[[+idx]]` when `&idx` is not given (explicit `&idx` wins, `&offset` adds on top); `tplFirst`/`tplLast` thresholds derive from the effective base idx.
+- [#112] [Fetch/pdoResources] `&first` defines the starting `[[+idx]]` without `&idx` (explicit `&idx` wins, `&offset` adds on top); `tplFirst`/`tplLast` thresholds derive from it.
 - [#117] [pdoPage] Ajax append modes (`button`/`scroll`) prefix later pages with the effective `&outputSeparator` instead of gluing blocks together.
-- [#118] [Fetch] Unknown plain `sortby` field falls back to PK sorting (direction preserved, timings log note) instead of an SQL error and empty result; expressions and TV sorts untouched.
-- [#126] [pdoMenu] `&return=json|ids|sql|serialize` now apply to the built tree (`ids` = flattened preorder ids, `sql` = unexecuted Fetch query); string modes honor `&toPlaceholder`; `&return` matched case-insensitively.
+- [#118] [Fetch] An unknown plain `sortby` field falls back to PK sorting (direction preserved) instead of an SQL error and empty result; expressions and TV sorts untouched.
+- [#126] [pdoMenu] `&return=json|ids|sql|serialize` apply to the built tree (`ids` = flattened preorder, `sql` = unexecuted query); string modes honor `&toPlaceholder`; case-insensitive.
 - [#128] [pdoPage] `&setMeta` link tags emitted without the self-closing slash.
-- [pdoPage] `&setMeta` canonical now points at the current page (remaining GET params kept, id/page-var stripped); page 1 keeps the base URL.
+- [pdoPage] `&setMeta` canonical points at the current page (remaining GET params kept, id/page-var stripped); page 1 keeps the base URL.
 - [#74] [pdoField] TV lookup preserves the exact `&field` case (required on binary collations); resource-column comparison stays case-insensitive.
-- [#129] [Fetch] Array/JSON/string `&where` is kept alongside `&tvFilters` (user where as its own AND group) instead of being overwritten.
-- [#134] [Fenom] `!`-prefixed `snippet`/`chunk` modifier names warn once per name (Fenom has no deferred execution for them to provide).
-- [#116] [Fenom] Cached compile path (`useFenomCache`) no longer fatals with undefined `$fenom` in eval scope.
-- [#48] [properties] Snippet properties aligned with runtime: `showLog` (pdoPage/pdoSitemap), `setTotal` on 7 snippets, `disableMS3` where applicable, per-snippet `return` mode lists (pdoArchive/pdoPage deliberately none), `priorityTV`/`titleOfLinks`/`cacheKey`/`disableModernPagination` declared, pdoSitemap cache key includes the return mode, pdoCrumbs no longer forwards `limit` to Fetch, pdoNeighbors `depth` defaults to 0, `sortdirTV` defaults to empty ("As &sortdir"); new lexicon keys en/ru/de. Reinstall rewrites snippet properties from `_build`, so manager edits to defaults reset on upgrade (as before).
-- [#49] [aliases] Deprecated spellings warn once per process (`CoreTools::warnDeprecatedAlias()`): `return=tpl`→`chunks`, `cache_key`→`cacheKey` (still wins), `includeTVList`→`includeTVs` (now always merged), `tplCategoryFolders`→`tplCategoryFolder`, pdoCrumbs `[[+crumbs]]`→`[[+output]]`, `&maxCrumbs`→`&limit` (also bounds explicit parent chains).
-- [#51] [pdoTitle] Dead `[[+pageCount]]`/`[[%pdopage_from]]` removed from default `tplPages` (both copies); an already-set `pageCount` placeholder still passes through.
-- [#52] [pdoArchive] No-`$this` properties fallback reads pdoArchive's own properties (was pdoResources').
-- [#53] [resolver] `resolve.parser.php` install branch no longer falls through (missing `break`); uninstall guard corrected to the installed parser class. Resolver stays out of the build — no shipped runtime effect yet.
-- [#57] [pdoMenu] `&countChildren` counts descendants at any depth (`PHP_INT_MAX` instead of the core default 10).
-- [#58] [pdoMenu] Empty wrapper class renders no `class=""` in `tplOuter`/`tplInner` (shared `classAttribute()` helper).
-- [#60] [pdoCrumbs] `tplMax` ellipsis threshold compares the rendered crumb count (fires only when the chain is longer than `&limit`).
-- [#63] [Fetch] List-form `&sortby`: field-name lists sort by those fields with `&sortdir`; object lists warn per element instead of TypeError; malformed JSON treated as a single field name (then missing-field PK fallback); embedded trailing directions win over `&sortdir`.
-- [#65] [pdoUsers] `&toPlaceholder`/`&toSeparatePlaceholders` honored in `return=data` (set before returning the array; tag context keeps the "Array" literal).
-- [#67] [pdoNeighbors] `&limit=0` means unlimited on both sides; empty/unset still defaults to 1, negatives clamp to 1; loop wrap-around renders once in the prev bucket.
+- [#129] [Fetch] Array/JSON/string `&where` is kept alongside `&tvFilters` (as its own AND group) instead of being overwritten.
+- [#134] [Fenom] `!`-prefixed `snippet`/`chunk` modifier names warn once per name (Fenom has no deferred execution).
+- [#116] [Fenom] The cached compile path (`useFenomCache`) no longer fatals with undefined `$fenom`.
+- [#48] [properties] Snippet properties aligned with runtime (`showLog`, `setTotal`, `disableMS3`, per-snippet `return` lists, `priorityTV`, `titleOfLinks`, `cacheKey`, `disableModernPagination`); pdoCrumbs stops forwarding `limit`, pdoNeighbors `depth` defaults to 0 and `sortdirTV` to empty; new lexicon keys en/ru/de. Reinstall rewrites properties from `_build`, so manager edits reset on upgrade.
+- [#49] [aliases] Deprecated spellings warn once per process: `return=tpl`→`chunks`, `cache_key`→`cacheKey`, `includeTVList`→`includeTVs`, `tplCategoryFolders`→`tplCategoryFolder`, pdoCrumbs `[[+crumbs]]`→`[[+output]]`, `&maxCrumbs`→`&limit`.
+- [#51] [pdoTitle] Dead `[[+pageCount]]`/`[[%pdopage_from]]` removed from default `tplPages`; an already-set `pageCount` placeholder still passes through.
+- [#52] [pdoArchive] The no-`$this` properties fallback reads pdoArchive's own properties (was pdoResources').
+- [#53] [resolver] `resolve.parser.php` install branch no longer falls through (missing `break`); uninstall guard corrected. Not shipped in the build, no runtime effect yet.
+- [#57] [pdoMenu] `&countChildren` counts descendants at any depth (no 10-level core cap).
+- [#58] [pdoMenu] An empty wrapper class renders no `class=""` in `tplOuter`/`tplInner`.
+- [#60] [pdoCrumbs] The `tplMax` ellipsis threshold compares the rendered crumb count (fires only when the chain is longer than `&limit`).
+- [#63] [Fetch] List-form `&sortby`: field-name lists sort by those fields with `&sortdir`; object lists warn per element instead of TypeError; embedded directions win over `&sortdir`; malformed JSON is treated as one field name.
+- [#65] [pdoUsers] `&toPlaceholder`/`&toSeparatePlaceholders` honored in `return=data` (tag context keeps the "Array" literal).
+- [#67] [pdoNeighbors] `&limit=0` means unlimited on both sides; empty/unset defaults to 1, negatives clamp to 1; loop wrap-around renders once in the prev bucket.
 - [#68] [pdoNeighbors] `&loop` fills the empty side cyclically up to `&limit` from the opposite end (never the resource itself, no duplicates).
 - [#71] [pdoNeighbors] Chunks mode honors `&toPlaceholder` together with `&toSeparatePlaceholders`.
-- [#73] [pdoField] Ultimate mode split: new `&topId` selects/returns the ancestor itself; `&top` is climb count outside ultimate and a deprecated alias inside it (one-time warning, old child result kept); `&topId` without `&ultimate` ignored with a warning.
-- [#75] [pdoField] Short class names (`modResource` etc.) canonicalized once and matched by last segment — parent climb and TV branches work with short/FQCN/case-variant spellings as in 2.x.
-- [#76] [pdoTitle] Default `tplSearch` uses `[[+query]]`; query also passed as legacy `mse2_query`, page number as `pageVarKey` plus legacy `page` — existing custom templates keep working.
-- [#77] [pdoTitle] `&minQuery` counts characters (`mb_strlen` in `modx_charset`, byte fallback), not bytes; non-string query values are skipped by the gate.
-- [#80] [Fetch] `&includeContent=0` now hides `content` in rows (still selected for weblink resolution, removed after `[[+link]]` is computed; data/json/serialize included via shared `hideContentUnlessIncluded()`). pdoArchive declares `includeContent` default false — its default output no longer exposes `[[+content]]` (pass `&includeContent=1`); pdoMenu/pdoCrumbs/pdoNeighbors declare it default `true`.
-- [#82] [bootstrap] The 5 `pdotools_*_class` override settings are registered by the package (en/ru/de descriptions) and validated (subclass or fallback to default instead of fatal).
-- [#83] [CoreTools] `getTime()` is idempotent: totals computed on a copy; the stored log is never mutated by reads.
+- [#73] [pdoField] Ultimate mode split: new `&topId` selects and returns the ancestor itself; `&top` is a climb count outside ultimate and a deprecated alias inside it (one-time warning, old child result kept); `&topId` without `&ultimate` is ignored with a warning.
+- [#75] [pdoField] Short class names (`modResource` etc.) canonicalized and matched by last segment: parent climb and TV branches accept short/FQCN/case-variant spellings as in 2.x.
+- [#76] [pdoTitle] Default `tplSearch` uses `[[+query]]`; the query is also passed as legacy `mse2_query`, the page number as `pageVarKey` plus legacy `page`, so existing templates keep working.
+- [#77] [pdoTitle] `&minQuery` counts characters (not bytes); non-string query values are skipped.
+- [#80] [Fetch] `&includeContent=0` hides `content` in rows (still used for weblink resolution). pdoArchive declares it false by default (pass `&includeContent=1`); pdoMenu/pdoCrumbs/pdoNeighbors declare it true.
+- [#82] [bootstrap] The 5 `pdotools_*_class` override settings are registered (en/ru/de descriptions) and validated (subclass or fallback to default instead of fatal).
+- [#83] [CoreTools] `getTime()` is idempotent: totals are computed on a copy; reads never mutate the stored log.
 - [#84] [CoreTools] `addTime()` records an explicit zero delta as `0.0000000` (only `null` means "compute").
 - [#85] [CoreTools] `parseChunk()` renders a chunk whose content is exactly `'0'` instead of dumping properties.
 - [#89] [Fetch] TVs named in `&prepareTVs`/`&processTVs` auto-merge into `&includeTVs`; bare `=1` without `includeTVs` is noted in the timings log.
-- [#91] [Parser] FastField `[[#id.field]]` keeps falsy values by branching on `!== null` (field-over-TV priority preserved).
-- [#92] [Fenom] Compile-error dump path in the log reflects the actual cache section (`core/cache/pdotools/error/…`), not the configurable cachePath.
+- [#91] [Parser] FastField `[[#id.field]]` keeps falsy values (field-over-TV priority preserved).
+- [#92] [Fenom] The compile-error dump path in the log reflects the actual cache section (`core/cache/pdotools/error/…`), not the configurable cachePath.
 - [#179] [CoreTools] Non-canonical `(integer)` casts replaced with `(int)` (PHP 8.5 deprecation).
-- [#95] [transport] Registered settings the code reads but the package never created (`pdotools_cache_path`, `pdotools_fenom_syntax`, `pdotools_file_chunk_extensions`, `pdotools_remove_user_sensitive_data`) with code-default values and en/ru/de descriptions.
-- [#96] [Fenom] Absolute `cachePath` outside the core used as given (created recursively); relative paths keep under-core resolution; no-arg `getCompileDir()` stripped form preserved.
-- [#97] [Fenom] Missing `elementsPath` directory falls back to `core/cache/` with a once-per-path warning naming requested and effective directories.
+- [#95] [transport] Settings the code reads but the package never created are registered (`pdotools_cache_path`, `pdotools_fenom_syntax`, `pdotools_file_chunk_extensions`, `pdotools_remove_user_sensitive_data`) with code defaults and en/ru/de descriptions.
+- [#96] [Fenom] An absolute `cachePath` outside the core is used as given (created recursively); relative paths keep under-core resolution.
+- [#97] [Fenom] A missing `elementsPath` directory falls back to `core/cache/` with a once-per-path warning naming both directories.
 - [#160] [pdoResources] `return=data` honors `&toPlaceholder`/`&toSeparatePlaceholders` (set after #80 hiding, before returning the array).
-- [#151] [CoreTools] Per-call `&filterPath` wins over the system setting (including `0`); `@FILE` filtering is realpath confinement inside `elementsPath` — escapes refused like missing files; routes documented in the setting lexicon.
-- [#99] [CoreTools] `@FILE` content `'0'`/empty loads as an element (`!== false` check; `parseChunk()` dump gate from #85 unchanged).
-- [#100] [CoreTools] Empty element name returns `false` without warnings (strict `=== ''`); `'0'` name survives.
-- [#102] [RequestSanitizer] Unknown `pdotools_sanitize_request` sources warn once per source per process (supported set stays `get`/`post`/`cookie`, mirroring MODX core); names normalized trim/lowercase.
+- [#151] [CoreTools] Per-call `&filterPath` wins over the system setting (including `0`); `@FILE` is confined to `elementsPath` by realpath and refuses escapes like missing files; documented in the setting lexicon.
+- [#99] [CoreTools] `@FILE` content `'0'`/empty loads as an element (`!== false` check).
+- [#100] [CoreTools] An empty element name returns `false` without warnings (strict `=== ''`); `'0'` survives.
+- [#102] [RequestSanitizer] Unknown `pdotools_sanitize_request` sources warn once per source per process (supported: `get`/`post`/`cookie`); names trimmed and lowercased.
 
 ### Changed
 
-- [Fenom] Upgraded to Fenom 3.1.1 (**PHP 8.2+ required**, PHPUnit 10): typed `setCompileDir()`/provider signatures (custom Fenom subclasses overriding untyped signatures need updating), snippet-as-modifier fallback via `getModifier()`, Chunk/Template providers share `ElementProvider` with stable mtimes, `useFenomCache` drives native file-cache options only (MODX compile-cache eval path removed).
-- [#78] [pdoArchive] [pdoResources] [pdoUsers] `&totalVar` placeholder confirmed opt-in via `&setTotal` (default false, unchanged behavior); lexicon now states this explicitly.
-- [pdoFetch] Extra MiniShop3 categories matched with `EXISTS`/`NOT EXISTS` instead of loading every product id into PHP (product classes only).
+- [Fenom] Upgraded to Fenom 3.1.1 (**PHP 8.2+ required**, PHPUnit 10): typed `setCompileDir()`/provider signatures (custom subclasses overriding untyped ones need updating), snippet-as-modifier fallback via `getModifier()`, shared `ElementProvider` with stable mtimes, `useFenomCache` drives native file-cache options only.
+- [#78] [pdoArchive] [pdoResources] [pdoUsers] `&totalVar` confirmed opt-in via `&setTotal` (default false, unchanged behavior); the lexicon states this explicitly.
+- [pdoFetch] Extra MiniShop3 categories are matched with `EXISTS`/`NOT EXISTS` instead of loading every product id into PHP (product classes only).
 - [pdoFetch] `parents_out` excludes products linked to excluded extra categories (exclusion wins over inclusion).
-- [pdoFetch] `&setTotal` counts via derived-table `SELECT COUNT(*)` instead of `SQL_CALC_FOUND_ROWS`/`FOUND_ROWS()` (removed in MySQL 8.4); unmappable select expressions make the total unavailable with a log line instead of falling back.
-- [#315] [pdoPage] jQuery frontends replaced by one vanilla `pdopage.js`; `pdopage_load` event replaced by `CustomEvent pdopage:load` (legacy trigger shim only when jQuery is present).
+- [pdoFetch] `&setTotal` counts via a derived-table `SELECT COUNT(*)` instead of `SQL_CALC_FOUND_ROWS`/`FOUND_ROWS()` (removed in MySQL 8.4); unmappable select expressions make the total unavailable with a log line.
+- [#315] [pdoPage] jQuery frontends replaced by one vanilla `pdopage.js`; the `pdopage_load` event replaced by `CustomEvent pdopage:load` (legacy trigger shim only when jQuery is present).
 - [#315] [pdoPage] `pdoPage.Hash` kept for custom `frontend_init_js`/filters.
 - [#315] [pdoPage] Sticky pagination via CSS `position: sticky` (may not stick under `overflow: hidden` ancestors).
 
 ### Removed
 
-- [#315] [pdoPage] `jquery.pdopage.js` and `jquery.sticky.js` (jQuery dependency dropped).
+- [#315] [pdoPage] `jquery.pdopage.js` and `jquery.sticky.js` removed (jQuery dependency dropped).
 
 ## [3.1.1-pl] - 2026-12-07
 
 ### Security
 
-- [Fenom] Request accessors ($.get, $.post, $.request, $.cookie, $.server, $.files) encode "{", "}", "[[" and "]]" as HTML entities when `pdotools_fenom_safe_input` is enabled (default), so request data cannot be executed as Fenom or MODX code.
-- [Plugin] When "Use Fenom for pages" is enabled, strip "{" and "}" from GET variables on front-end requests (`pdotools_sanitize_request`, `pdotools_sanitize_skip_keys`).
+- [Fenom] Request accessors ($.get, $.post, $.request, $.cookie, $.server, $.files) encode "{", "}", "[[", "]]" as HTML entities with `pdotools_fenom_safe_input` on (default), so request data cannot run as Fenom or MODX code.
+- [Plugin] With "Use Fenom for pages" enabled, strip "{" and "}" from GET variables on front-end requests (`pdotools_sanitize_request`, `pdotools_sanitize_skip_keys`).
 - [pdoFetch] Reject subqueries in `select` and `groupby` unless `pdotools_allow_subqueries` is enabled, reject tables of `pdotools_denied_classes`, and do not select sensitive modUser/modUserProfile columns by default.
 
 ### Changed
@@ -138,15 +138,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- PHPUnit 9.6 (Unit + Integration) and GitHub Actions on PHP 8.1, 8.2, 8.3, 8.4.
+- PHPUnit 9.6 (Unit + Integration) and GitHub Actions on PHP 8.1–8.4.
 - Codecov PR comments in informational mode, matching MODX Revolution.
-- [pdoTools3#11] [pdoMenu/pdoPage/pdoCrumbs] Row placeholders: isFirst, isLast, isActive; menu also hasChildren/hasChilds, isHere, isStart, isCategory, isInner; page isSkip; crumbs isHome. Existing tpl* chunks still apply when set.
+- [pdoTools3#11] [pdoMenu/pdoPage/pdoCrumbs] Row placeholders: isFirst, isLast, isActive; menu also hasChildren/hasChilds, isHere, isStart, isCategory, isInner; page isSkip; crumbs isHome. Existing tpl* chunks still apply.
 - [#306] [pdoMenu] "children" placeholder in tplInner.
 - [#355] [Fenom] Type cast modifiers: boolval, doubleval, floatval, intval, strval.
 - [#358] [pdoTools] System setting `pdotools_cache_path` for cachePath.
 - [#392] [pdoPage] Snippet properties as placeholders in pagination templates.
 - GitHub Actions release workflow for 3.x transport packages.
-- [pdoTools3#21] [Fenom] Compile and runtime errors name the element or resource, with source excerpt and cache path. Cache key stays the content hash.
+- [pdoTools3#21] [Fenom] Compile and runtime errors name the element or resource, with source excerpt and cache path; the cache key stays the content hash.
 
 ### Changed
 
@@ -158,7 +158,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Removed
 
-- [pdoTools3#9] [pdoFetch] miniShop2 class names and `&disableMS2`. Use `&disableMS3` to skip extra categories.
+- [pdoTools3#9] [pdoFetch] miniShop2 class names and `&disableMS2` removed. Use `&disableMS3` to skip extra categories.
 
 ### Fixed
 
@@ -177,13 +177,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Add vendor directory.
+- Vendor directory.
 
 ## [3.0.2-pl] - 2023-04-11
 
 ### Added
 
-- Support for file snippets in the pdoPage class.
+- File snippet support in the pdoPage class.
 
 ### Security
 
@@ -193,51 +193,51 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Added aliases "pdoTools" and "pdoFetch" for the service container.
+- Aliases "pdoTools" and "pdoFetch" for the service container.
 
 ### Fixed
 
-- [#318] Fixed incorrect next and prev canonical URLs.
-- [#331] Fixed bug in the Fenom parser.
-- [#347] Fixed bug when clearing cache.
+- [#318] Incorrect next/prev canonical URLs.
+- [#331] Bug in the Fenom parser.
+- [#347] Bug when clearing cache.
 
 ## [3.0.0-pl] - 2022-07-25
 
 ### Changed
 
-- [#326] Replaced the simple class name with FQN.
-- [#332] Changed $_SERVER['DOCUMENT_ROOT'] to dirname function in the connector.php.
+- [#326] Simple class name replaced with FQN.
+- [#332] `$_SERVER['DOCUMENT_ROOT']` replaced with dirname() in connector.php.
 
 ### Fixed
 
-- [#322] Fixed bug in the App::makeUrl function.
-- [#327] Fixed incorrect functioning of the pdoNeighbors snippet.
-- [#334] Fixed bug with inaccessible property Fetch::config.
-- [#335] Fixed bug with prepareTVs and processTVs parameters of the pdoTools snippets.
-- [#336] Fixed fatal error in connector.php.
-- [#338] Fixed a typo in the connector ($this on $modx).
-- [#341] Fixed fatal error caused by loop.
-- [#343] Fixed checking TV before adding to the query.
+- [#322] Bug in App::makeUrl.
+- [#327] pdoNeighbors snippet malfunction.
+- [#334] Inaccessible Fetch::config property.
+- [#335] prepareTVs and processTVs parameters of pdoTools snippets.
+- [#336] Fatal error in connector.php.
+- [#338] Typo in the connector ($this on $modx).
+- [#341] Fatal error caused by loop.
+- [#343] TV check before adding to the query.
 
 ## [3.0.0-beta] - 2021-12-06
 
 ### Added
 
-- Added system setting "pdotools_filter_path".
+- System setting "pdotools_filter_path".
 
 ### Changed
 
 - Requires MODX 3.
 - Requires PHP 7.2+.
-- Refactored to use PSR-4 autoload.
-- [#316] pdoTools snippet logs are stored now in the corresponding placeholder.
+- Refactored to PSR-4 autoload.
+- [#316] pdoTools snippet logs are stored in the corresponding placeholder.
 
 ### Removed
 
-- [#303] Removed anchor links in skip/empty templates.
-- Removed "nestedChunkPrefix" parameter.
-- Removed the system settings "pdoTools.class", "pdotools_class_path", "pdoFetch.class" and "pdofetch_class_path".
-- Removed the "setOption" Fenom modifier.
-- Removed the snippet parameters "tplPath" and "elementsPath".
+- [#303] Anchor links in skip/empty templates.
+- "nestedChunkPrefix" parameter.
+- System settings "pdoTools.class", "pdotools_class_path", "pdoFetch.class" and "pdofetch_class_path".
+- "setOption" Fenom modifier.
+- Snippet parameters "tplPath" and "elementsPath".
 
 Older 1.x and 2.x releases: see `changelog-archive.txt`.
