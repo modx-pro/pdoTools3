@@ -85,13 +85,24 @@ class Fenom extends \Fenom
 
         $this->_addDefaultModifiers();
 
-        $this->modx->invokeEvent(
-            'pdoToolsOnFenomInit',
-            [
-                'fenom' => $this,
-                'config' => $pdoTools->config(),
-            ]
-        );
+        // #225: nested invokeEvent() replaces $modx->event, and current
+        // MODX does not restore the outer event. A static plugin that
+        // first loads while Fenom initializes would otherwise see
+        // pdoToolsOnFenomInit instead of its own event name.
+        $previousEvent = $this->modx->event;
+        $previousEventClone = $this->modx->Event;
+        try {
+            $this->modx->invokeEvent(
+                'pdoToolsOnFenomInit',
+                [
+                    'fenom' => $this,
+                    'config' => $pdoTools->config(),
+                ]
+            );
+        } finally {
+            $this->modx->event = $previousEvent;
+            $this->modx->Event = $previousEventClone;
+        }
         // A handler that retargeted the compile dir wins over the
         // cachePath sync in CoreTools::getFenom() (#44 re-review).
         $this->compileDirCustomized = $this->compileDir !== $initialCompileDir;

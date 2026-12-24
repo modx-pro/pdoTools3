@@ -5,6 +5,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- [#225] [Fenom] Initializing Fenom no longer leaves `pdoToolsOnFenomInit` on `$modx->event`. A static plugin that loads while Fenom starts (cache clear, media-source parse) keeps its own event name, so a `switch ($modx->event->name)` still runs.
+
 ## [3.2.2-pl] - 2026-12-22
 
 ### Fixed

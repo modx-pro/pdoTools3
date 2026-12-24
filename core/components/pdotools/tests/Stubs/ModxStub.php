@@ -76,6 +76,10 @@ namespace MODX\Revolution {
             public $executedQueries = 0;
             /** @var object|null */
             public $parser = null;
+            /** @var object|null */
+            public $event = null;
+            /** @var object|null */
+            public $Event = null;
             /** @var string[] */
             public $logs = [];
             /** @var array<int, string> */
@@ -181,6 +185,12 @@ namespace MODX\Revolution {
 
             public function invokeEvent($name, array $params = [])
             {
+                // Match MODX: a nested invokeEvent() replaces the shared
+                // event object and does not restore the outer one (#225).
+                $this->event = new \stdClass();
+                $this->event->name = $name;
+                $this->Event = clone $this->event;
+
                 return [];
             }
 
